@@ -97,10 +97,15 @@ function card(l, src) {
     href && el('button', { className: 'more', type: 'button', 'aria-label': `Share ${l.title}`, html: ICONS.more, onclick: () => share(l.title, href) }));
 }
 
+// Linktree's glass buttons brighten (1.1) and soften (0.9 contrast) whatever is behind them. The background
+// here is one flat colour, so working out the result once looks the same and is much lighter on phones.
+const glass = (hex) => `rgb(${[1, 3, 5].map((i) => Math.round((Math.min(255, parseInt(hex.slice(i, i + 2), 16) * 1.1) - 127.5) * 0.9 + 127.5)).join(' ')})`;
+
 export function render(c, src = (p) => p) {
   const page = document.getElementById('page');
   const root = document.documentElement.style;
   root.setProperty('--bg', c.theme.background);
+  root.setProperty('--glass', glass(c.theme.background));
   root.setProperty('--text', c.theme.text);
   root.setProperty('--btn-text', c.theme.buttonText);
   const p = c.profile;

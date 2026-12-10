@@ -1,0 +1,229 @@
+{
+  "profile": {
+    "name": "@anitacarr",
+    "bio": "Entrepreneur, writer & podcaster focused on rebuilding after divorce, ADHD, parenting, and resilience. Founder of HaptiQ Studio Stays & Store.",
+    "photo": "images/anita-carr.webp",
+    "socials": [
+      {
+        "type": "spotify",
+        "url": "https://open.spotify.com/show/48cmK8Y100t4sC0ewHftrm?si=HHwDoKCGQIOTRuiSth9tsg"
+      }
+    ]
+  },
+  "theme": {
+    "background": "#D4AF37",
+    "text": "#040711",
+    "buttonText": "#000000"
+  },
+  "links": [
+    {
+      "id": "610726809",
+      "type": "link",
+      "title": "HaptiQ Christmas Photo Session $100",
+      "url": "https://calendly.com/anitacarr/new-meeting",
+      "layout": "button"
+    },
+    {
+      "id": "600838093",
+      "type": "link",
+      "title": "Sign Up to be the first to hear about online courses & events",
+      "url": "https://www.anitacarr.com.au/contact/email-sign-up",
+      "layout": "button",
+      "image": "images/email-sign-up.webp"
+    },
+    {
+      "id": "590942689",
+      "type": "link",
+      "title": "The HaptiQ Store",
+      "url": "https://haptiqstore.myshopify.com",
+      "layout": "button",
+      "image": "images/haptiq-store.svg"
+    },
+    {
+      "id": "582470915",
+      "type": "link",
+      "title": "Op Shopping with Anita",
+      "url": "https://calendly.com/anitacarr/mum-s-like-to-op-shop",
+      "layout": "button",
+      "image": "images/op-shopping.webp"
+    },
+    {
+      "id": "510675393",
+      "type": "link",
+      "title": "Further. More: Redefine Your Story & Find Joy",
+      "url": "https://podcasts.apple.com/au/podcast/further-more/id1843302475",
+      "layout": "button",
+      "note": "Podcast · Anita Carr",
+      "image": "images/further-more-apple.webp"
+    },
+    {
+      "id": "510675448",
+      "type": "link",
+      "title": "Further. More | Podcast on Spotify",
+      "url": "https://open.spotify.com/show/48cmK8Y100t4sC0ewHftrm?si=HHwDoKCGQIOTRuiSth9tsg",
+      "layout": "featured",
+      "note": "Podcast · Anita Carr",
+      "image": "images/further-more-spotify.webp"
+    },
+    {
+      "id": "590944291",
+      "type": "heading",
+      "title": "Articles"
+    },
+    {
+      "id": "598748880",
+      "type": "link",
+      "title": "MediumAnimals are Better at Holding Abusive Men Accountable than we are | by Anita Carr | Sep, 2026 | Medium",
+      "url": "https://medium.com/@anita_carr/animals-are-better-at-holding-abusive-men-accountable-than-we-are-b06667211489?sk=8a4562305a68eae276cfa205686b02f8",
+      "layout": "featured",
+      "image": "images/animals-article.webp"
+    },
+    {
+      "id": "343361192",
+      "type": "link",
+      "title": "Dating with ADHD After Divorce: A Real Talk",
+      "url": "https://www.mamamia.com.au/dating-with-adhd/amp/",
+      "layout": "grid",
+      "image": "images/dating-with-adhd-article.webp"
+    },
+    {
+      "id": "346588088",
+      "type": "link",
+      "title": "'I started dating after a bad marriage ended. It was triggering beyond belief.'",
+      "url": "https://www.mamamia.com.au/dating-after-a-bad-marriage/",
+      "layout": "grid",
+      "image": "images/dating-after-marriage-article.webp"
+    },
+    {
+      "id": "346588190",
+      "type": "link",
+      "title": "'People will be awkward around you.' I got divorced this week. This what I want you to know.",
+      "url": "https://www.mamamia.com.au/what-i-want-you-to-know-about-my-divorce/",
+      "layout": "grid",
+      "image": "images/divorce-article.webp"
+    },
+    {
+      "id": "476400134",
+      "type": "link",
+      "title": "Lifeline Toolkit: Help Someone at Risk of Suicide",
+      "url": "https://www.lifeline.org.au/media/3fzlcsza/web-revd_june-2022_ll-2pp-toolkit_help-someone-at-risk-of-suicide.pdf",
+      "layout": "button",
+      "image": "images/lifeline-toolkit.webp"
+    },
+    {
+      "id": "466186687",
+      "type": "link",
+      "title": "Grief is the loss of, well, everything",
+      "url": "https://medium.com/@anita_carr/grief-is-the-loss-of-well-everything-250ee1ef717f",
+      "layout": "featured",
+      "image": "images/grief-article.webp"
+    },
+    {
+      "id": "392262160",
+      "type": "link",
+      "title": "My Dad died…and I’m not sure what to do with that",
+      "url": "https://medium.com/@anita_carr/my-dad-died-and-im-not-sure-what-to-do-with-that-e9d31372d4e7?sk=6c510e0ddea319c5f3315c1a0179ccb3",
+      "layout": "button",
+      "image": "images/my-dad-article.webp"
+    },
+    {
+      "id": "343516223",
+      "type": "link",
+      "title": "Get Unity Book: Signed Copy by Anita Carr",
+      "url": "https://anita-carr.square.site/product/unity-book-signed-copy-/31?cp=true&sa=true&sbp=false&q=false",
+      "layout": "button",
+      "image": "images/unity-book.webp"
+    },
+    {
+      "id": "343359784",
+      "type": "link",
+      "title": "Anita Carr: ADHD Insights & Empowerment",
+      "url": "http://www.anitacarr.com.au",
+      "layout": "button",
+      "image": "images/anita-carr-website.webp"
+    },
+    {
+      "id": "424962544",
+      "type": "link",
+      "title": "How Nobody Wants This and an immaculately curated lolly jar has given me hope about dating",
+      "url": "https://medium.com/@anita_carr/how-nobody-wants-this-an-immaculately-curated-lolly-jar-has-given-me-hope-about-dating-aa04bc6e7c1d",
+      "layout": "button",
+      "image": "images/nobody-wants-this-article.webp"
+    },
+    {
+      "id": "388796516",
+      "type": "link",
+      "title": "Inspired Parenting Podcast - Episode 8 - Anita Carr",
+      "url": "https://podcasts.apple.com/au/podcast/episode-8-anita-carr/id1586245311?i=1000655888052",
+      "layout": "button",
+      "note": "17 May 2024 · 46 min",
+      "image": "images/inspired-parenting-podcast.webp"
+    },
+    {
+      "id": "369320030",
+      "type": "link",
+      "title": "I am with Kylie Lately Podcast - ADHD & DIVORCE with Anita Carr",
+      "url": "https://podcasts.apple.com/au/podcast/i-am-with-kylie-lately/id1453463089?i=1000643519235",
+      "layout": "button",
+      "note": "30 Jan 2024",
+      "image": "images/kylie-lately-podcast.webp"
+    },
+    {
+      "id": "359402384",
+      "type": "link",
+      "title": "Ep. 57 - Anita Carr - Writer, Speaker, Creative, Advocate, Mom and Neurodivergent AF!",
+      "url": "https://podcasts.apple.com/au/podcast/navigating-neurodivergence-with-stefan-glazer/id1599356938?i=1000642073994",
+      "layout": "button",
+      "note": "18 Jan 2024 · 1 hr 24 min",
+      "image": "images/navigating-neurodivergence-podcast.webp"
+    },
+    {
+      "id": "343360117",
+      "type": "link",
+      "title": "The Untangling Podcast Spotify",
+      "url": "https://open.spotify.com/episode/2rB09ND4nVtaC4jZSY0NDm?si=RFYAJqg0SRSXm_EeLdh9Dw",
+      "layout": "button",
+      "note": "3 Nov 2023 · 36 min",
+      "image": "images/untangling-podcast.webp"
+    },
+    {
+      "id": "355031715",
+      "type": "link",
+      "title": "Anita Carr Online Store",
+      "url": "https://anita-carr.square.site/",
+      "layout": "button",
+      "image": "images/online-store.webp"
+    },
+    {
+      "id": "351117224",
+      "type": "link",
+      "title": "Watch Rough Cut Online: Free Streaming & Catch Up TV in Australia",
+      "url": "https://7plus.com.au/rough-cut-1",
+      "layout": "button",
+      "image": "images/rough-cut.webp"
+    },
+    {
+      "id": "369321696",
+      "type": "link",
+      "title": "Medium - Online News",
+      "url": "https://medium.com/@anita_42007",
+      "layout": "button",
+      "image": "images/medium.webp"
+    },
+    {
+      "id": "361455610",
+      "type": "link",
+      "title": "Learn your Brand of ADHD Online Course",
+      "url": "https://further-more.teachable.com/purchase?product_id=5315598",
+      "layout": "button",
+      "image": "images/adhd-course.webp"
+    },
+    {
+      "id": "343359585",
+      "type": "link",
+      "title": "A N I T A   C A R R - Writer & ADHD Advocate (@anita_carr) • Instagram photos and videos",
+      "url": "https://www.instagram.com/anita_carr/",
+      "layout": "button"
+    }
+  ]
+}

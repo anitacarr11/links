@@ -1,4 +1,4 @@
-// Public page: reads content.json and draws it. The editor is only loaded at #edit.
+// Public page: reads content.json and draws it. The editor loads only when asked for: press I three times, or add #edit.
 const svg = (inner, attrs = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" ${attrs}>${inner}</svg>`;
 const FILL = 'fill="currentColor"';
@@ -58,7 +58,7 @@ export function playerFor(url) {
   return null;
 }
 
-function openSheet(title, ...kids) {
+export function openSheet(title, ...kids) {
   document.querySelectorAll('dialog').forEach((x) => x.remove()); // only ever one pop-up
   const shut = () => { d.close(); d.remove(); };
   const d = el('dialog', { 'aria-label': title },
@@ -68,6 +68,7 @@ function openSheet(title, ...kids) {
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();
+  return shut;
 }
 
 function share(title, url) {
@@ -91,32 +92,33 @@ function share(title, url) {
       navigator.share && el('button', { className: 'wide light', type: 'button', onclick: () => navigator.share({ title, url }).catch(() => {}) }, 'More…')));
 }
 
-function card(l, src) {
+// In the editor (editing = true) a card is drawn the same but does nothing when clicked.
+export function card(l, src, editing = false) {
   const href = safeUrl(l.url);
   const player = playerFor(l.url);
   const layout = l.image ? l.layout : l.layout === 'grid' ? 'grid' : 'button';
-  const img = () => el('img', { src: src(l.image), alt: '', loading: 'lazy', decoding: 'async' });
+  const img = () => el('img', { src: src(l.image), alt: '', loading: editing ? 'eager' : 'lazy', decoding: editing ? 'sync' : 'async' });
   const label = el('span', { className: 'label' },
     layout === 'button' && l.image && el('span', { className: `thumb${l.image.endsWith('.svg') ? ' icon' : ''}` }, img()),
-    el('span', { className: 'title' }, l.title || 'Untitled'),
-    l.note && el('span', { className: 'note' }, player && el('span', { html: ICONS.mic, style: 'display:flex' }), l.note));
+    el('span', { className: 'title' }, l.title || (editing ? '' : 'Untitled')),
+    l.note && el('span', { className: 'note' }, player && el('span', { html: ICONS.mic, style: 'display:flex' }), el('span', { className: 'note-text' }, l.note)));
   const pic = layout !== 'button' && l.image && el('span', { className: 'pic' }, img(),
     layout === 'featured' && player && el('span', { className: 'play', html: ICONS.play }));
-  const go = player
+  const go = editing ? el('div', { className: 'go' }, pic, label) : player
     ? el('button', { className: 'go', type: 'button', onclick: () => openSheet(l.title,
         el('iframe', { src: player.src, height: player.height, title: l.title, allow: 'autoplay; clipboard-write; encrypted-media; fullscreen' }),
         el('a', { className: 'wide', href, target: '_blank', rel: 'noopener' }, `Open in ${player.name}`)) }, pic, label)
     : el('a', { className: 'go', ...(href && { href, target: '_blank', rel: 'noopener' }) }, pic, label);
   const cls = ['card', { featured: 'featured', grid: 'tile' }[layout], player && 'playable', l.note && 'has-note', !l.image && 'no-thumb'];
-  return el('div', { className: cls.filter(Boolean).join(' ') }, go,
-    href && el('button', { className: 'more', type: 'button', 'aria-label': `Share ${l.title}`, html: ICONS.more, onclick: () => share(l.title, href) }));
+  return el('div', { className: cls.filter(Boolean).join(' '), ...(editing && { 'data-id': l.id }) }, go,
+    !editing && href && el('button', { className: 'more', type: 'button', 'aria-label': `Share ${l.title}`, html: ICONS.more, onclick: () => share(l.title, href) }));
 }
 
 // Linktree's glass buttons brighten (1.1) and soften (0.9 contrast) whatever is behind them. The background
 // here is one flat colour, so working out the result once looks the same and is much lighter on phones.
 const glass = (hex) => `rgb(${[1, 3, 5].map((i) => Math.round((Math.min(255, parseInt(hex.slice(i, i + 2), 16) * 1.1) - 127.5) * 0.9 + 127.5)).join(' ')})`;
 
-export function render(c, src = (p) => p) {
+export function render(c, src = (p) => p, editing = false) {
   const page = document.getElementById('page');
   const root = document.documentElement.style;
   root.setProperty('--bg', c.theme.background);
@@ -127,26 +129,26 @@ export function render(c, src = (p) => p) {
   const links = el('section', { className: 'links', 'aria-label': 'Links' });
   let grid = null; // neighbouring "grid" links share one two-column grid
   for (const l of c.links) {
-    if (l.hidden) continue;
+    if (l.hidden && !editing) continue;
     if (l.type === 'link' && l.layout === 'grid') {
       if (!grid) links.append(grid = el('div', { className: 'grid' }));
-      grid.append(card(l, src));
+      grid.append(card(l, src, editing));
       continue;
     }
     grid = null;
-    links.append(l.type === 'heading' ? el('h2', {}, l.title) : card(l, src));
+    links.append(l.type === 'heading' ? el('h2', editing ? { 'data-id': l.id } : {}, el('span', { className: 'title' }, l.title)) : card(l, src, editing));
   }
   page.replaceChildren(
     el('header', {},
       el('div', { className: p.photo ? 'hero' : 'hero no-photo' },
         p.photo && el('div', { className: 'hero-photo' }, el('img', { src: src(p.photo), alt: 'Anita Carr' })),
         el('h1', {}, p.name)),
-      p.bio && el('p', { className: 'bio' }, p.bio),
-      el('nav', { className: 'socials', 'aria-label': 'Social links' }, p.socials.filter((s) => SOCIALS[s.type] && safeUrl(s.url)).map((s) =>
+      (p.bio || editing) && el('p', { className: 'bio' }, p.bio),
+      el('nav', { className: 'socials', 'aria-label': 'Social links' }, p.socials.filter((s) => editing || (SOCIALS[s.type] && safeUrl(s.url))).map((s) => editing ? el('button', { type: 'button', 'aria-label': `Edit ${SOCIALS[s.type][0]}`, html: SOCIALS[s.type][1] }) :
         el('a', { href: safeUrl(s.url), target: '_blank', rel: 'noopener', 'aria-label': SOCIALS[s.type][0], html: SOCIALS[s.type][1] })))),
     links,
-    el('footer', { className: 'foot' }, el('a', { href: '#edit' }, 'Edit')),
-    el('button', { className: 'round', type: 'button', 'aria-label': 'Share this page', html: ICONS.share, onclick: () => share(p.name, location.origin + location.pathname) }));
+    el('footer', { className: 'foot' }),
+    !editing && el('button', { className: 'round', type: 'button', 'aria-label': 'Share this page', html: ICONS.share, onclick: () => share(p.name, location.origin + location.pathname) }) || '');
   page.removeAttribute('aria-busy');
 }
 
@@ -158,8 +160,15 @@ async function start() {
   } catch {
     document.getElementById('page').replaceChildren(el('p', { className: 'plain' }, 'The links didn’t load. Please refresh the page.'));
   }
-  const maybeEdit = async () => { if (location.hash === '#edit') (await import('./editor.js?v=20261210182509')).open(); };
-  addEventListener('hashchange', maybeEdit);
-  maybeEdit();
+  const edit = async () => (await import('./editor.js?v=20261210183452')).open();
+  const fromHash = () => { if (location.hash === '#edit') edit(); };
+  addEventListener('hashchange', fromHash);
+  fromHash();
+  let presses = [];
+  addEventListener('keydown', (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, dialog, [contenteditable]')) return;
+    presses = e.key.toLowerCase() === 'i' ? [...presses, e.timeStamp].filter((t) => e.timeStamp - t < 1500) : [];
+    if (presses.length >= 3) { presses = []; e.preventDefault(); edit(); }
+  });
 }
 start();

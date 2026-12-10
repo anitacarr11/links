@@ -18,7 +18,7 @@ a{color:inherit;text-decoration:none}
 h1{position:relative;margin:0;font-size:40px;line-height:1.2;font-weight:600;text-align:center;overflow-wrap:anywhere}
 .bio{position:relative;margin:4px 0 0;padding:0 42px;font-size:16px;line-height:24px;font-weight:500;text-align:center;text-wrap:balance;white-space:pre-line}
 .socials{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-top:20px;position:relative}
-.socials a{display:grid;place-items:center;width:36px;height:36px;transition:transform .15s}
+.socials a,.socials button{display:grid;place-items:center;width:36px;height:36px;transition:transform .15s}
 .socials a:hover{transform:scale(1.1)}
 .socials svg{width:30px;height:30px}
 .round{position:fixed;z-index:5;top:13px;right:13px;width:42px;height:42px;border-radius:16px;display:grid;place-items:center;background:#eeeeda;border:1px solid rgba(255,255,255,.6);box-shadow:0 1px 6px rgba(0,0,0,.12)}
@@ -26,7 +26,7 @@ h1{position:relative;margin:0;font-size:40px;line-height:1.2;font-weight:600;tex
 .round svg{width:18px;height:18px}
 
 .links{display:flex;flex-direction:column;gap:var(--gap);padding:0 14px;margin-top:32px}
-.links h2{margin:0;padding-top:var(--gap);font-size:14px;line-height:21px;font-weight:700;text-align:center}
+.links h2{position:relative;margin:0;padding-top:var(--gap);font-size:14px;line-height:21px;font-weight:700;text-align:center}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);margin-bottom:var(--gap)}
 .card{position:relative;min-width:0;border-radius:8px;color:var(--btn-text);background:linear-gradient(rgba(255,255,255,.1),transparent),linear-gradient(rgba(255,255,255,.1) 0 0),var(--glass);box-shadow:0 0 8px rgba(0,0,0,.02);transition:transform .15s}
 .card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,.12) 50%,rgba(255,255,255,.3));-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
@@ -34,8 +34,8 @@ h1{position:relative;margin:0;font-size:40px;line-height:1.2;font-weight:600;tex
 .go{display:flex;flex-direction:column;width:100%;height:100%;border-radius:inherit;letter-spacing:-.2px}
 .label{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-height:64px;padding:12px 64px;text-align:center}
 .no-thumb .label{padding-inline:32px}
-.title{width:100%;font-size:14px;line-height:1.2;font-weight:500;text-wrap:balance;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.has-note .title{-webkit-line-clamp:1}
+.card .title{width:100%;font-size:14px;line-height:1.2;font-weight:500;text-wrap:balance;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.card.has-note .title{-webkit-line-clamp:1}
 .note{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px;line-height:18px;opacity:.6}
 .note svg{width:12px;height:12px}
 .thumb{position:absolute;left:8px;top:50%;translate:0 -50%;width:48px;height:48px;border-radius:4px;overflow:hidden}
@@ -53,13 +53,12 @@ h1{position:relative;margin:0;font-size:40px;line-height:1.2;font-weight:600;tex
 .more:hover{opacity:1;background:rgba(0,0,0,.1)}
 .more svg{width:16px;height:16px}
 .foot{padding:72px 20px calc(48px + env(safe-area-inset-bottom));text-align:center;font-size:12px}
-.foot a{display:inline-block;padding:8px}.foot a:hover{text-decoration:underline}
 
 @media(min-width:640px){
  html{background:color-mix(in srgb,var(--bg) 69%,#000)}
  #page{width:580px;min-height:calc(100vh - 40px);margin:40px auto 0;border-radius:24px 24px 0 0;box-shadow:0 24px 32px rgba(0,0,0,.15)}
  .round{top:64px;right:calc(50vw - 262px)}
- .title{font-size:16px}
+ .card .title{font-size:16px}
  .note{font-size:14px}
  .bio{padding:0 80px}
  .links{padding:0 28px}

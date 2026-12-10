@@ -1,27 +1,25 @@
-// Saving and login. There is no server: the site lives in a GitHub repository, and saving is a commit to it.
-// The GitHub key that allows saving is stored in login.json, encrypted with the editor password
-// (PBKDF2 + AES-GCM). Without the password the file is useless, so the password must be a strong one.
+// Saving. There is no server: the site lives in a GitHub repository, and saving is a commit to it.
+// The GitHub key is what protects the page. It is kept only in this browser, never in the repository.
 export const REPO = 'anitacarr11/links';
 export const BRANCH = 'main';
-const ITERATIONS = 1_000_000;
 
 const enc = new TextEncoder();
 const b64 = (buf) => { let s = ''; for (const b of new Uint8Array(buf)) s += String.fromCharCode(b); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const toKey = async (password, salt, iterations) => crypto.subtle.deriveKey(
-  { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
-  await crypto.subtle.importKey('raw', enc.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']),
-  { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 
-export async function lock(token, password) {
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await toKey(password, salt, ITERATIONS), enc.encode(token));
-  return { v: 1, iterations: ITERATIONS, salt: b64(salt), iv: b64(iv), data: b64(data) };
-}
-export async function unlock(login, password) {
-  const key = await toKey(password, unb64(login.salt), login.iterations);
-  try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(login.iv) }, key, unb64(login.data))); }
-  catch { throw new Error('That password isn’t right.'); }
+const SLOT = 'links-editor-key';
+export const key = {
+  get() { try { return localStorage.getItem(SLOT); } catch { return null; } },
+  set(t) { try { localStorage.setItem(SLOT, t); } catch { /* private window: works until the tab closes */ } },
+  clear() { try { localStorage.removeItem(SLOT); } catch { /* nothing stored */ } },
+};
+
+// The PIN keeps visitors from wandering into the editor. It can't protect anything by itself, because this code
+// is public and four digits can be guessed; nobody can change the page without the GitHub key.
+const PIN = { salt: 'Z4sALRU5CiuN6S0rXi7LGg==', hash: 'UhGCAwcgXBoM2eDr2H9fa7FHPORx5z8CqxchThg5c+s=' };
+export async function checkPin(pin) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(PIN.salt), iterations: 1_000_000 }, k, 256)) === PIN.hash;
 }
 
 export class KeyError extends Error {}
@@ -34,17 +32,15 @@ async function api(token, path, method = 'GET', body) {
     });
   } catch { throw new Error('Couldn’t reach GitHub. Check your internet connection and try again.'); }
   if (r.ok) return r.json();
-  if (r.status === 401) throw new KeyError('The GitHub key has expired or been removed. Connect a new one.');
+  if (r.status === 401) throw new KeyError('That GitHub token has expired or isn’t valid.');
   if (r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0') throw new Error('GitHub is busy. Wait a few minutes and try again.');
-  if (token && (r.status === 403 || (r.status === 404 && method !== 'GET'))) throw new KeyError('This GitHub key isn’t allowed to save to the links site.');
+  if (token && (r.status === 403 || (r.status === 404 && method !== 'GET'))) throw new KeyError('That GitHub token isn’t allowed to save to the links repository.');
   throw Object.assign(new Error(`GitHub couldn’t do that (error ${r.status}).`), { status: r.status });
 }
 
 const decode = (f) => JSON.parse(new TextDecoder().decode(unb64(f.content.replace(/\s/g, ''))));
-export async function readLogin() {
-  try { return decode(await api(null, `/contents/login.json?ref=${BRANCH}`)); }
-  catch (e) { if (e.status === 404) return null; throw e; }
-}
+// Storing an unused scrap of text proves the key can write, without changing the page.
+export const checkKey = (token) => api(token, '/git/blobs', 'POST', { encoding: 'utf-8', content: 'key check' });
 export async function readContent(token) {
   const f = await api(token, `/contents/content.json?ref=${BRANCH}`);
   return { content: decode(f), sha: f.sha };

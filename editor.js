@@ -1,296 +1,508 @@
-import { el, render, safeUrl, ICONS, SOCIALS } from './app.js?v=20261210182509';
-import * as store from './store.js?v=20261210182509';
+// The editor. You work on the page itself: click something to select it, type straight onto it, drag to reorder.
+import { el, render, card, openSheet, safeUrl, ICONS, SOCIALS } from './app.js?v=20261210183452';
+import * as store from './store.js?v=20261210183452';
 
-const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const UP = I('<path d="m5 14 7-7 7 7"/>'), DOWN = I('<path d="m5 10 7 7 7-7"/>'), GRIP = I('<path d="M4 9h16M4 15h16"/>');
-const LAYOUTS = { button: 'Button with small picture', featured: 'Large picture', grid: 'Half-width tile' };
-const MIN_PASSWORD = 14;
-
-// The key and password stay in memory only: refreshing or closing the tab logs you out.
-let token = null, draft = null, baseSha = null, dirty = false, saving = false, panel = null, openId = null, message = null;
-let newImages = {};  // path -> { bytes, url } for pictures not published yet
-const src = (p) => newImages[p]?.url ?? p;
+const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC = {
+  up: I('<path d="m6 14 6-6 6 6"/>'), down: I('<path d="m6 10 6 6 6-6"/>'), plus: I('<path d="M12 5v14M5 12h14"/>'),
+  undo: I('<path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/>'), redo: I('<path d="m16 5 4 4-4 4M20 9H10a6 6 0 0 0 0 12h3"/>'),
+  copy: I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+  eye: I('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff: I('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M4 20 20 4"/>'),
+  settings: I('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'),
+  bin: I('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'), picture: I('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="m4 18 6-5 4 3 3-2 4 4"/>'),
+  grip: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.800"/><circle cx="15" cy="6" r="1.800"/><circle cx="9" cy="12" r="1.800"/><circle cx="15" cy="12" r="1.800"/><circle cx="9" cy="18" r="1.800"/><circle cx="15" cy="18" r="1.800"/></svg>',
+};
+const LAYOUTS = { button: 'Button', featured: 'Large picture', grid: 'Half tile' };
+const page = document.getElementById('page');
 const json = (o) => JSON.stringify(o, null, 2) + '\n';
 
-export async function open() {
-  if (panel) return;
-  if (!document.querySelector('link[href^="editor.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'editor.css?v=20261210182509' }));
-  panel = el('aside', { className: 'ed', 'aria-label': 'Editor' });
-  document.body.append(panel);
-  document.body.classList.add('editing');
-  view('Edit links', el('p', {}, 'Loading…'));
-  let login;
-  try { login = await store.readLogin(); }
-  catch (e) { return panel && view('Edit links', el('p', { className: 'ed-err' }, e.message)); }
-  if (panel) login ? showLogin(login) : showConnect(true);
+let opening = false, active = false;
+let token, draft, published, baseSha;
+let sel = null;              // what is selected: { kind: 'link', id } | { kind: 'social', i } | { kind: 'profile' } | { kind: 'page' } | null
+let past = [], future = [], lastKey = null, lastAt = 0;
+let saving = false, preview = false, status = null, ui;
+const newImages = {};        // path -> { bytes, url } for pictures added in this session
+const src = (p) => newImages[p]?.url ?? p;
+const link = (id) => draft.links.find((l) => l.id === id);
+const dirty = () => active && JSON.stringify(draft) !== published;
+
+/* ---------- Getting in: PIN, then GitHub token ---------- */
+
+export function open() {
+  if (opening || active || document.querySelector('dialog')) return;
+  if (!document.querySelector('link[href^="editor.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'editor.css?v=20261210183452' }));
+  const pin = el('input', { className: 'pin', type: 'password', inputMode: 'numeric', autocomplete: 'off', maxLength: 4, autofocus: true, 'aria-label': 'PIN', 'aria-describedby': 'pin-msg' });
+  const msg = el('p', { className: 'ed-err', id: 'pin-msg', role: 'alert' });
+  let busy = false;
+  pin.addEventListener('input', async () => {
+    pin.value = pin.value.replace(/\D/g, '');
+    if (pin.value) msg.textContent = '';
+    if (pin.value.length < 4 || busy) return;
+    busy = true; pin.readOnly = true;
+    const ok = await store.checkPin(pin.value);
+    busy = false; pin.readOnly = false;
+    if (!pin.isConnected) return;
+    if (!ok) { pin.value = ''; msg.textContent = 'Wrong PIN'; return pin.focus(); }
+    shut();
+    token = store.key.get();
+    if (token) enter(); else askForKey(enter);
+  });
+  const shut = openSheet('Enter PIN', pin, msg);
+  pin.focus();
 }
 
-function close() {
-  if (dirty && !confirm('You have changes that aren’t published. Leave without publishing them?')) return;
-  token = draft = null; dirty = false;
-  panel.remove(); panel = null;
-  document.body.classList.remove('editing');
-  // A full reload shows visitors' real view and clears the key from memory.
+function askForKey(then, why) {
+  const [owner, name] = store.REPO.split('/');
+  const q = new URLSearchParams({ name: 'Links page editor', description: 'Lets the links page save changes', target_name: owner, expires_in: '365', contents: 'write' });
+  const input = el('input', { type: 'password', autocomplete: 'off', required: true, placeholder: 'github_pat_…', autofocus: true });
+  const err = el('p', { className: 'ed-err', role: 'alert' }, why ?? '');
+  const btn = el('button', { className: 'wide' }, 'Save token');
+  const shut = openSheet('Paste your GitHub token',
+    el('form', { className: 'key-form', onsubmit: async (e) => {
+      e.preventDefault();
+      const t = input.value.trim();
+      err.textContent = '';
+      if (!t.startsWith('github_pat_')) { err.textContent = 'Use a fine-grained token, which starts with github_pat_. Other kinds can reach your whole GitHub account.'; return; }
+      btn.disabled = true; btn.textContent = 'Checking…';
+      try { await store.checkKey(t); store.key.set(t); token = t; shut(); then(); }
+      catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = 'Save token'; }
+    } }, el('label', {}, 'GitHub token', input), err, btn),
+    el('details', { className: 'how' }, el('summary', {}, 'How to get a token'),
+      el('ol', {},
+        el('li', {}, 'Open ', el('a', { target: '_blank', rel: 'noopener', href: `https://github.com/settings/personal-access-tokens/new?${q}` }, 'GitHub’s token page'), '.'),
+        el('li', {}, `Under Repository access, pick “Only select repositories” and choose ${name}.`),
+        el('li', {}, 'Check that Permissions lists Contents as “Read and write”.'),
+        el('li', {}, 'Press Generate token, then copy it.'))),
+    el('p', { className: 'fine' }, 'It’s saved in this browser only. Don’t do this on a shared computer.'));
+  input.focus();
+}
+
+async function enter() {
+  opening = true;
+  try {
+    const r = await store.readContent(token);
+    draft = r.content; baseSha = r.sha; published = JSON.stringify(draft);
+  } catch (e) {
+    opening = false;
+    if (e instanceof store.KeyError) { store.key.clear(); return askForKey(enter, e.message); }
+    return openSheet('Couldn’t open the editor', el('p', { className: 'fine' }, e.message));
+  }
+  opening = false; active = true; past = []; future = []; sel = null; status = null;
+  buildUi();
+  document.body.classList.add('editing');
+  draw(); inspect();
+}
+
+function leave() {
+  if (dirty() && !confirm('You have changes that aren’t published. Leave without publishing them?')) return;
+  active = false;
   history.replaceState(null, '', location.pathname);
   location.reload();
 }
 
-function view(title, body, bar) {
-  panel.replaceChildren(
-    el('div', { className: 'ed-top' }, el('b', {}, title), el('button', { className: 'b sq', type: 'button', 'aria-label': 'Close editor', html: ICONS.close, onclick: close })),
-    el('div', { className: 'ed-body' }, body), ...(bar ? [bar] : []));
+/* ---------- Changes, undo and redo ---------- */
+
+// Call before changing the draft. Quick edits to the same field count as one undo step.
+function remember(key = null) {
+  const now = Date.now();
+  if (!key || key !== lastKey || now - lastAt > 1200) { past.push(JSON.stringify(draft)); if (past.length > 200) past.shift(); }
+  future = []; lastKey = key; lastAt = now; status = null;
+}
+function step(from, to) {
+  if (!from.length) return;
+  to.push(JSON.stringify(draft));
+  draft = JSON.parse(from.pop());
+  lastKey = null; status = null;
+  if (sel?.kind === 'link' && !link(sel.id)) sel = null;
+  if (sel?.kind === 'social' && !draft.profile.socials[sel.i]) sel = null;
+  ui.toast.hidden = true;
+  draw(); inspect();
+}
+const undo = () => step(past, future), redo = () => step(future, past);
+
+function change(fn, { key, redraw = draw, panel = true } = {}) {
+  remember(key); fn(); redraw(); if (panel) inspect(); refreshBar();
 }
 
-// Runs a form's action with the button disabled and any problem shown underneath.
-function form(submitLabel, fields, action) {
-  const err = el('p', { className: 'ed-err', role: 'alert', hidden: true });
-  const btn = el('button', { className: 'b main' }, submitLabel);
-  return el('form', { onsubmit: async (e) => {
-    e.preventDefault();
-    err.hidden = true; btn.disabled = true; btn.textContent = 'One moment…';
-    try { await action(); }
-    catch (x) { err.textContent = x.message; err.hidden = false; }
-    btn.disabled = false; btn.textContent = submitLabel;
-  } }, fields, err, btn);
+function insert(item, at) {
+  change(() => { draft.links.splice(at, 0, item); sel = { kind: 'link', id: item.id }; });
+  const n = node(item.id);
+  n.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const t = n.querySelector('.title');
+  t.focus({ preventScroll: true });
+  getSelection().selectAllChildren(t);
 }
-
-/* ---------- Login ---------- */
-
-function showLogin(login) {
-  const pw = el('input', { type: 'password', autocomplete: 'current-password', required: true });
-  const user = el('input', { type: 'text', autocomplete: 'username', value: 'links-editor', hidden: true });
-  view('Edit links', [
-    form('Log in', [user, el('label', {}, 'Password', pw)], async () => {
-      const t = await store.unlock(login, pw.value);
-      try { await start(t); }
-      catch (e) { if (e instanceof store.KeyError) return showConnect(false, e.message); throw e; }
-    }),
-    el('div', {}, el('button', { className: 'b', type: 'button', onclick: () => showConnect(false) }, 'Forgot password')),
-  ]);
-  pw.focus();
+function add(type, layout = 'button', at) {
+  const i = sel?.kind === 'link' ? draft.links.findIndex((l) => l.id === sel.id) + 1 : 0;
+  insert({ id: crypto.randomUUID(), type, title: type === 'link' ? 'New link' : 'New heading', ...(type === 'link' && { url: '', layout }) }, at ?? i);
 }
-
-function newPassword() {
-  const a = el('input', { type: 'password', autocomplete: 'new-password', required: true, minLength: MIN_PASSWORD });
-  const b = el('input', { type: 'password', autocomplete: 'new-password', required: true });
-  const shown = el('div', { className: 'pw', hidden: true });
-  const suggest = el('button', { className: 'b', type: 'button', onclick: () => {
-    // 20 characters from a 32-letter alphabet = 100 bits; no lookalikes such as 0/o or 1/l.
-    const abc = 'abcdefghijkmnpqrstuvwxyz23456789';
-    const s = [...crypto.getRandomValues(new Uint8Array(20))].map((n) => abc[n % 32]).join('').match(/.{5}/g).join('-');
-    a.value = b.value = shown.textContent = s; shown.hidden = false;
-  } }, 'Suggest a strong password');
-  return {
-    fields: [el('label', {}, `New password (at least ${MIN_PASSWORD} characters)`, a), el('label', {}, 'Type it again', b), el('div', {}, suggest), shown,
-      el('p', {}, 'Use one you don’t use anywhere else, and save it in your password manager. Anyone with it can change this page.')],
-    read() {
-      if (a.value !== b.value) throw new Error('The two passwords don’t match.');
-      if (a.value.length < MIN_PASSWORD) throw new Error(`Use at least ${MIN_PASSWORD} characters.`);
-      if (/anita|carr|haptiq|password|12345/i.test(a.value) || new Set(a.value).size < 8) throw new Error('That password is too easy to guess. Try the suggested one.');
-      return a.value;
-    },
-  };
+function remove(l) {
+  change(() => { draft.links.splice(draft.links.indexOf(l), 1); sel = null; });
+  toast(`Deleted “${l.title || 'Untitled'}”`);
 }
-
-// First-time setup, forgotten password, or an expired key: all need a fresh GitHub key.
-function showConnect(first, why) {
-  const [owner, name] = store.REPO.split('/');
-  const q = new URLSearchParams({ name: 'Links page editor', description: 'Lets the links page save changes', target_name: owner, expires_in: '365', contents: 'write' });
-  const key = el('input', { type: 'password', autocomplete: 'off', required: true, placeholder: 'github_pat_…' });
-  const pw = newPassword();
-  view(first ? 'Set up editing' : 'Reconnect', [
-    why && el('p', { className: 'ed-err' }, why),
-    el('p', {}, first ? 'You only do this once. After that you log in with your password, on any device.' : 'Make a new GitHub key, then choose a new password.'),
-    el('ol', {},
-      el('li', {}, el('a', { className: 'b', style: 'display:inline-block', target: '_blank', rel: 'noopener', href: `https://github.com/settings/personal-access-tokens/new?${q}` }, 'Open GitHub’s key page')),
-      el('li', {}, 'Under Repository access, pick “Only select repositories” and choose ', el('b', {}, name), '.'),
-      el('li', {}, 'Check that Permissions lists Contents as “Read and write”.'),
-      el('li', {}, 'Press Generate token, copy it, and paste it below.')),
-    form('Save and log in', [el('label', {}, 'GitHub key', key), pw.fields], async () => {
-      const t = key.value.trim();
-      if (!t.startsWith('github_pat_')) throw new Error('That isn’t the right kind of key. It should start with github_pat_.');
-      await store.save(t, 'Set editor login', { 'login.json': json(await store.lock(t, pw.read())) });
-      await start(t);
-    }),
-  ].filter(Boolean));
+function moveTo(l, to) {
+  const from = draft.links.indexOf(l);
+  to = Math.max(0, Math.min(draft.links.length - 1, to));
+  if (from === to) return;
+  change(() => {
+    draft.links.splice(to, 0, ...draft.links.splice(from, 1));
+    // Dropped in the middle of a row of tiles: become a tile, so the row stays together.
+    if (l.type === 'link' && draft.links[to - 1]?.layout === 'grid' && draft.links[to + 1]?.layout === 'grid') l.layout = 'grid';
+  });
+  node(l.id)?.scrollIntoView({ block: 'nearest' });
 }
+const toggleHidden = (l) => change(() => { if (l.hidden) delete l.hidden; else l.hidden = true; });
 
-/* ---------- Editing ---------- */
+/* ---------- Pictures ---------- */
 
-async function start(t) {
-  const { content, sha } = await store.readContent(t);
-  token = t; draft = content; baseSha = sha; dirty = false; message = null;
-  render(draft, src);
-  showEditor();
-}
-
-function touch() { dirty = true; message = null; render(draft, src); updateBar(); }
-
-let bar;
-function updateBar() {
-  const [text, cls] = message ?? [dirty ? 'Changes not published yet' : 'Everything is published', ''];
-  bar.msg.textContent = text; bar.msg.className = `ed-msg ${cls}`;
-  bar.btn.disabled = !dirty || saving;
-  bar.btn.textContent = saving ? 'Publishing…' : 'Publish';
-}
-
-function field(label, obj, key, { tag = 'input', type = 'text', after, ...more } = {}) {
-  const n = el(tag, { ...(tag === 'input' && { type }), value: obj[key] ?? '', ...more, oninput: () => {
-    if (n.value || ['title', 'url', 'name', 'bio'].includes(key)) obj[key] = n.value; else delete obj[key];
-    touch(); after?.();
-  } });
-  return el('label', {}, label, n);
-}
-
-function select(label, value, options, onpick) {
-  const s = el('select', { onchange: () => onpick(s.value) }, Object.entries(options).map(([v, t]) => el('option', { value: v, selected: v === value }, t)));
-  return el('label', {}, label, s);
-}
-
-// Pictures are shrunk in the browser so the page stays fast, then filed in images/.
-async function addPicture(file, name, max) {
+// Shrunk in the browser so the page stays fast, then filed in images/ on publish.
+async function storePicture(file, name, max) {
   let bmp;
   try { bmp = await createImageBitmap(file); } catch { throw new Error('That picture couldn’t be opened. Try a JPG or PNG.'); }
   const k = Math.min(1, max / bmp.width, (max * 2) / bmp.height);
   const c = el('canvas', { width: Math.max(1, Math.round(bmp.width * k)), height: Math.max(1, Math.round(bmp.height * k)) });
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  const blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.85)); // Safari falls back to PNG
-  const slug = (name || 'picture').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-|-$/g, '') || 'picture';
+  const blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.85)); // Safari saves a PNG instead
+  const slug = (name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-|-$/g, '') || 'picture';
   const path = `images/${slug}-${Date.now().toString(36)}.${blob.type === 'image/webp' ? 'webp' : 'png'}`;
   newImages[path] = { bytes: new Uint8Array(await blob.arrayBuffer()), url: URL.createObjectURL(blob) };
   return path;
 }
-
-function picture(obj, key, name, max) {
-  const input = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
-    if (!input.files[0]) return;
-    try { obj[key] = await addPicture(input.files[0], name(), max); touch(); showEditor(); }
-    catch (e) { message = [e.message, 'bad']; updateBar(); }
-  } });
-  return el('div', { className: 'row' }, input,
-    obj[key] && el('img', { className: 'ed-thumb', src: src(obj[key]), alt: '' }),
-    el('button', { className: 'b', type: 'button', onclick: () => input.click() }, obj[key] ? 'Change picture' : 'Add picture'),
-    obj[key] && el('button', { className: 'b red', type: 'button', onclick: () => { delete obj[key]; touch(); showEditor(); } }, 'Remove'));
+async function setPicture(target, file) {
+  if (!file) return;
+  const l = target === 'photo' ? null : link(target);
+  try {
+    const path = await storePicture(file, l ? l.title : 'profile', l ? 1080 : 1200);
+    if (l && !draft.links.includes(l)) return;
+    change(() => { if (l) l.image = path; else draft.profile.photo = path; });
+  } catch (e) { status = [e.message, 'bad']; refreshBar(); }
+}
+function choosePicture(target) {
+  const f = el('input', { type: 'file', accept: 'image/*', onchange: () => setPicture(target, f.files[0]) });
+  f.click();
 }
 
-function move(from, to) {
-  if (to < 0 || to >= draft.links.length || from === to) return;
-  draft.links.splice(to, 0, ...draft.links.splice(from, 1));
-  touch(); showEditor();
-}
+/* ---------- The page ---------- */
 
-let dragFrom = null;
-function item(l, i) {
-  const isLink = l.type === 'link', open = openId === l.id;
-  const name = el('span', {}, l.title || 'Untitled');
-  const li = el('li', { className: `ed-item${l.hidden ? ' off' : ''}${isLink ? '' : ' head'}` });
-  const grip = el('span', { className: 'grip', html: GRIP, title: 'Drag to move', draggable: true });
-  grip.addEventListener('dragstart', (e) => { dragFrom = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', l.title); e.dataTransfer.setDragImage(li, 10, 20); li.classList.add('drag'); });
-  grip.addEventListener('dragend', () => { dragFrom = null; li.classList.remove('drag'); });
-  li.addEventListener('dragover', (e) => { if (dragFrom !== null) { e.preventDefault(); li.classList.add('over'); } });
-  li.addEventListener('dragleave', () => li.classList.remove('over'));
-  li.addEventListener('drop', (e) => { e.preventDefault(); li.classList.remove('over'); if (dragFrom !== null) move(dragFrom, dragFrom < i ? i - 1 : i); });
-  const rename = () => { name.textContent = l.title || 'Untitled'; };
-  li.append(el('div', { className: 'ed-head' }, grip,
-    el('button', { className: 'ed-open', type: 'button', 'aria-expanded': String(open), onclick: () => { openId = open ? null : l.id; showEditor(); } },
-      l.image && el('img', { className: 'ed-thumb', src: src(l.image), alt: '' }), name),
-    el('button', { className: 'b sq', type: 'button', 'aria-label': `Move ${l.title} up`, html: UP, disabled: i === 0, onclick: () => move(i, i - 1) }),
-    el('button', { className: 'b sq', type: 'button', 'aria-label': `Move ${l.title} down`, html: DOWN, disabled: i === draft.links.length - 1, onclick: () => move(i, i + 1) })));
-  if (open) {
-    const shown = el('input', { type: 'checkbox', checked: !l.hidden, onchange: () => { if (shown.checked) delete l.hidden; else l.hidden = true; li.classList.toggle('off', !!l.hidden); touch(); } });
-    li.append(el('div', { className: 'ed-fields' },
-      field(isLink ? 'Title' : 'Heading', l, 'title', { after: rename }),
-      isLink && field('Web address', l, 'url', { type: 'text', inputMode: 'url', placeholder: 'https://' }),
-      isLink && field('Small text under the title (optional)', l, 'note'),
-      isLink && select('Style', l.layout, LAYOUTS, (v) => { l.layout = v; touch(); }),
-      isLink && picture(l, 'image', () => l.title, 1080),
-      el('label', { className: 'check' }, shown, 'Show on the page'),
-      el('div', {}, el('button', { className: 'b red', type: 'button', onclick: () => {
-        if (!confirm(`Delete “${l.title || 'Untitled'}”?`)) return;
-        draft.links.splice(draft.links.indexOf(l), 1); touch(); showEditor();
-      } }, isLink ? 'Delete link' : 'Delete heading'))));
+const node = (id) => page.querySelector(`[data-id="${CSS.escape(id)}"]`);
+
+function draw() {
+  render(draft, src, !preview);
+  if (!preview) {
+    typeable(page.querySelector('h1'), 'Your name', () => draft.profile, 'name');
+    typeable(page.querySelector('.bio'), 'Write a short bio', () => draft.profile, 'bio', true);
+    page.querySelector('.hero').append(el('button', { className: 'pic-btn', type: 'button', onclick: () => choosePicture('photo') }, el('span', { html: IC.picture }), draft.profile.photo ? 'Change photo' : 'Add photo'));
+    page.querySelector('.socials').append(el('button', { className: 'add-social', type: 'button', 'aria-label': 'Add social icon', title: 'Add social icon', html: IC.plus, onclick: addSocial }));
+    for (const l of draft.links) dress(l, node(l.id));
   }
-  return li;
+  markSelected();
+  refreshBar();
 }
 
-function add(type) {
-  const l = { id: crypto.randomUUID(), type, title: type === 'link' ? 'New link' : 'New heading', ...(type === 'link' && { url: '', layout: 'button' }) };
-  draft.links.unshift(l); openId = l.id; touch(); showEditor();
-  const f = panel.querySelector('.ed-fields input'); f.focus(); f.select();
+// Redraws one link while typing in the side panel, so nothing else on the page flickers.
+function drawOne(l) {
+  const old = node(l.id);
+  if (l.type === 'heading') { old.querySelector('.title').textContent = l.title; return refreshBar(); }
+  const n = card(l, src, true);
+  old.replaceWith(n); dress(l, n); markSelected(); refreshBar();
 }
 
-function socials() {
-  const list = draft.profile.socials;
-  const names = Object.fromEntries(Object.entries(SOCIALS).map(([k, v]) => [k, v[0]]));
-  return el('section', {}, el('h3', {}, 'Social icons'),
-    list.map((s, i) => el('div', { className: 'row', style: 'align-items:end;flex-wrap:nowrap' },
-      select('Icon', s.type, names, (v) => { s.type = v; touch(); }),
-      el('div', { className: 'grow' }, field(s.type === 'email' ? 'Email address' : 'Web address', s, 'url')),
-      el('button', { className: 'b sq', type: 'button', 'aria-label': `Remove ${names[s.type]}`, html: ICONS.close, onclick: () => { list.splice(i, 1); touch(); showEditor(); } }))),
-    el('div', {}, el('button', { className: 'b', type: 'button', onclick: () => { list.push({ type: 'instagram', url: '' }); touch(); showEditor(); } }, 'Add icon')));
+function dress(l, n) {
+  n.classList.toggle('is-hidden', !!l.hidden);
+  if (l.type === 'link' && !safeUrl(l.url)) n.classList.add('needs-url');
+  typeable(n.querySelector('.title'), l.type === 'link' ? 'Title' : 'Heading', () => l, 'title');
+  const note = n.querySelector('.note-text');
+  if (note) typeable(note, 'Small text', () => l, 'note');
+  n.append(el('span', { className: 'grip', html: IC.grip, title: 'Drag to move' }));
 }
 
-function showEditor() {
-  const at = panel.querySelector('.ed-body')?.scrollTop ?? 0;
-  const p = draft.profile, peek = el('button', { className: 'b ed-peek', type: 'button', onclick: () => { peek.textContent = panel.classList.toggle('peek') ? 'Edit' : 'Preview'; } }, panel.classList.contains('peek') ? 'Edit' : 'Preview');
-  bar = { msg: el('span', { className: 'ed-msg', role: 'status' }), btn: el('button', { className: 'b main', type: 'button', onclick: publish }) };
-  view('Edit links', [
-    el('section', {}, el('h3', {}, 'Links'),
-      el('div', { className: 'row' }, el('button', { className: 'b main', type: 'button', onclick: () => add('link') }, 'Add link'), el('button', { className: 'b', type: 'button', onclick: () => add('heading') }, 'Add heading')),
-      el('ul', { className: 'ed-list' }, draft.links.map(item))),
-    el('section', {}, el('h3', {}, 'Profile'), picture(p, 'photo', () => 'profile', 1200), field('Name', p, 'name'), field('Bio', p, 'bio', { tag: 'textarea' })),
-    socials(),
-    el('section', {}, el('h3', {}, 'Colours'), el('div', { className: 'cols' },
-      field('Background', draft.theme, 'background', { type: 'color' }), field('Text', draft.theme, 'text', { type: 'color' }), field('Button text', draft.theme, 'buttonText', { type: 'color' }))),
-    el('section', {}, el('h3', {}, 'Login'), el('div', { className: 'row' },
-      el('button', { className: 'b', type: 'button', onclick: showChangePassword }, 'Change password'), el('button', { className: 'b', type: 'button', onclick: close }, 'Log out'))),
-  ], el('div', { className: 'ed-bar' }, bar.msg, peek, bar.btn));
-  panel.querySelector('.ed-body').scrollTop = at;
-  updateBar();
+// Text you can type on directly.
+function typeable(n, hint, owner, key, lines = false) {
+  try { n.contentEditable = 'plaintext-only'; } catch { n.contentEditable = 'true'; }
+  n.setAttribute('role', 'textbox'); n.setAttribute('aria-label', hint); n.dataset.hint = hint; n.spellcheck = true;
+  n.addEventListener('input', () => {
+    const o = owner(), v = lines ? n.innerText.replace(/\n$/, '') : n.textContent.replace(/\s*\n\s*/g, ' ');
+    if (!v.trim()) n.textContent = ''; // lets the hint show
+    remember(`${o.id ?? 'profile'}.${key}`);
+    o[key] = v;
+    const f = ui.side.querySelector(`[data-field="${key}"]`);
+    if (f) f.value = v;
+    refreshBar();
+  });
+  n.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !lines) { e.preventDefault(); n.blur(); } });
+  n.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const t = e.clipboardData.getData('text/plain');
+    document.execCommand('insertText', false, lines ? t : t.replace(/\s*\n\s*/g, ' '));
+  });
+  n.addEventListener('blur', () => { if (key === 'note' && !owner().note && link(owner().id)) { delete owner().note; drawOne(owner()); } });
 }
 
-function showChangePassword() {
-  const pw = newPassword();
-  view('Change password', [
-    form('Change password', pw.fields, async () => {
-      await store.save(token, 'Change editor password', { 'login.json': json(await store.lock(token, pw.read())) });
-      message = ['Password changed', 'good']; showEditor();
-    }),
-    el('div', {}, el('button', { className: 'b', type: 'button', onclick: showEditor }, 'Back')),
-  ]);
+function markSelected() {
+  page.querySelectorAll('.sel').forEach((n) => n.classList.remove('sel'));
+  page.querySelectorAll('.tools, .after').forEach((n) => n.remove());
+  if (!sel || preview) return;
+  if (sel.kind === 'social') return page.querySelectorAll('.socials button')[sel.i]?.classList.add('sel');
+  if (sel.kind !== 'link') return;
+  const l = link(sel.id), n = node(sel.id), i = draft.links.indexOf(l);
+  n.classList.add('sel');
+  const b = (label, icon, fn, off) => el('button', { type: 'button', 'aria-label': label, title: label, html: icon, disabled: off, onclick: fn });
+  n.append(
+    el('div', { className: 'tools', role: 'toolbar', 'aria-label': 'Selected item' },
+      b('Move up', IC.up, () => moveTo(l, i - 1), i === 0),
+      b('Move down', IC.down, () => moveTo(l, i + 1), i === draft.links.length - 1),
+      b('Duplicate', IC.copy, () => insert({ ...structuredClone(l), id: crypto.randomUUID() }, i + 1)),
+      b(l.hidden ? 'Show on page' : 'Hide from page', l.hidden ? IC.eye : IC.eyeOff, () => toggleHidden(l)),
+      b('Delete', IC.bin, () => remove(l))),
+    el('button', { className: 'after', type: 'button', 'aria-label': 'Add a link below', title: 'Add a link below', html: IC.plus, onclick: () => add('link', l.layout === 'grid' ? 'grid' : 'button', i + 1) }));
 }
+
+function select(next) {
+  if (JSON.stringify(next) === JSON.stringify(sel)) return;
+  sel = next; markSelected(); inspect();
+}
+
+page.addEventListener('click', (e) => {
+  if (!active || preview || e.target.closest('.tools, .after, .pic-btn, .add-social')) return;
+  const item = e.target.closest('[data-id]'), social = e.target.closest('.socials button');
+  if (item) select({ kind: 'link', id: item.dataset.id });
+  else if (social) select({ kind: 'social', i: [...social.parentElement.children].indexOf(social) });
+  else if (e.target.closest('header')) select({ kind: 'profile' });
+  else select(null);
+});
+page.addEventListener('focusin', (e) => {
+  if (!active || preview || !e.target.isContentEditable) return;
+  const item = e.target.closest('[data-id]');
+  // On a phone the panel would cover what you're typing, so it opens on tap, not on focus.
+  if (item && sel?.id !== item.dataset.id) select({ kind: 'link', id: item.dataset.id });
+});
+
+/* Drag to reorder. A mouse can grab any part of an item except its text; fingers use the dots, so scrolling still works. */
+page.addEventListener('pointerdown', (e) => {
+  if (!active || preview || e.button !== 0) return;
+  const n = e.target.closest('[data-id]');
+  if (!n || e.target.closest('.tools, .after, [contenteditable]')) return;
+  if (e.pointerType !== 'mouse' && !e.target.closest('.grip')) return;
+  e.preventDefault();
+  const l = link(n.dataset.id), x0 = e.clientX, y0 = e.clientY;
+  let ghost = null, line = null, target = null, px = x0, py = y0, raf = 0;
+  const place = () => {
+    ghost.style.translate = `${px - x0}px ${py - y0}px`;
+    const items = [...page.querySelectorAll('[data-id]')].filter((m) => m !== n);
+    let best = null, bd = Infinity;
+    for (const m of items) {
+      const r = m.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - px, 0, px - r.right), Math.max(r.top - py, 0, py - r.bottom));
+      if (d < bd) { bd = d; best = [m, r]; }
+    }
+    if (!best) return;
+    const [m, r] = best, tile = m.classList.contains('tile');
+    const before = tile ? px < r.left + r.width / 2 : py < r.top + r.height / 2;
+    target = { id: m.dataset.id, before };
+    Object.assign(line.style, tile
+      ? { left: `${(before ? r.left - 8.5 : r.right + 5.5)}px`, top: `${r.top}px`, width: '3px', height: `${r.height}px` }
+      : { left: `${r.left}px`, top: `${(before ? r.top - 8.5 : r.bottom + 5.5)}px`, width: `${r.width}px`, height: '3px' });
+  };
+  const roll = () => { // scroll when held near the top or bottom edge
+    const v = py < 120 ? py - 120 : py > innerHeight - 80 ? py - innerHeight + 80 : 0;
+    if (v) { scrollBy(0, v / 6); place(); }
+    raf = requestAnimationFrame(roll);
+  };
+  const move = (ev) => {
+    px = ev.clientX; py = ev.clientY;
+    if (!ghost) {
+      if (Math.hypot(px - x0, py - y0) < 6) return;
+      document.activeElement?.blur();
+      const r = n.getBoundingClientRect();
+      ghost = n.cloneNode(true);
+      ghost.removeAttribute('data-id'); ghost.classList.add('ghost'); ghost.classList.remove('sel');
+      ghost.querySelectorAll('.tools, .after').forEach((t) => t.remove());
+      Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      line = el('div', { className: 'drop-line' });
+      document.body.append(ghost, line); document.body.classList.add('dragging'); n.classList.add('lifted');
+      raf = requestAnimationFrame(roll);
+    }
+    place();
+  };
+  const end = (drop) => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); removeEventListener('keydown', esc, true);
+    cancelAnimationFrame(raf);
+    if (!ghost) return;
+    ghost.remove(); line.remove(); document.body.classList.remove('dragging'); n.classList.remove('lifted');
+    const swallow = (c) => c.stopPropagation(); // letting go isn't a click
+    addEventListener('click', swallow, true); setTimeout(() => removeEventListener('click', swallow, true), 0);
+    if (!drop || !target) return;
+    const from = draft.links.indexOf(l);
+    let to = draft.links.findIndex((q) => q.id === target.id) + (target.before ? 0 : 1);
+    if (from < to) to--;
+    sel = { kind: 'link', id: l.id };
+    if (to === from) { markSelected(); inspect(); } else moveTo(l, to);
+  };
+  const up = () => end(true), cancel = () => end(false), esc = (k) => { if (k.key === 'Escape') { k.stopPropagation(); end(false); } };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel); addEventListener('keydown', esc, true);
+});
+
+/* Drop a picture file onto a link or the photo. */
+const dropTarget = (e) => {
+  if (!active || ![...(e.dataTransfer?.types ?? [])].includes('Files')) return null;
+  const item = e.target.closest?.('[data-id].card');
+  return item ? [item.dataset.id, item] : e.target.closest?.('.hero') ? ['photo', page.querySelector('.hero')] : ['', null];
+};
+const clearDrop = () => page.querySelectorAll('.drop-here').forEach((n) => n.classList.remove('drop-here'));
+addEventListener('dragover', (e) => { const t = dropTarget(e); if (!t) return; e.preventDefault(); clearDrop(); if (!preview) t[1]?.classList.add('drop-here'); });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) clearDrop(); });
+addEventListener('drop', (e) => { const t = dropTarget(e); if (!t) return; e.preventDefault(); clearDrop(); if (t[0] && !preview) setPicture(t[0], e.dataTransfer.files[0]); });
+
+/* ---------- Bar, side panel and messages ---------- */
+
+function buildUi() {
+  const b = (label, icon, fn) => el('button', { className: 'b sq', type: 'button', 'aria-label': label, title: label, html: icon, onclick: fn });
+  ui = {
+    undo: b('Undo', IC.undo, undo), redo: b('Redo', IC.redo, redo),
+    msg: el('span', { className: 'ed-msg', role: 'status' }),
+    preview: el('button', { className: 'b', type: 'button', onclick: () => { preview = !preview; document.body.classList.toggle('previewing', preview); draw(); inspect(); } }),
+    publish: el('button', { className: 'b main', type: 'button', onclick: publish }),
+    side: el('aside', { className: 'ed-side', 'aria-label': 'Details' }),
+    toast: el('div', { className: 'toast', role: 'status', hidden: true }),
+  };
+  const menu = el('div', { className: 'menu', id: 'add-menu', popover: 'auto' },
+    [['Link', 'link', 'button'], ['Large picture link', 'link', 'featured'], ['Half tile link', 'link', 'grid'], ['Heading', 'heading']].map(([label, type, layout]) =>
+      el('button', { type: 'button', onclick: () => { menu.hidePopover(); if (preview) ui.preview.click(); add(type, layout); } }, label)));
+  const addBtn = el('button', { className: 'b add', type: 'button', popovertarget: 'add-menu' }, el('span', { html: IC.plus }), 'Add');
+  document.body.append(
+    el('div', { className: 'ed-bar', role: 'toolbar', 'aria-label': 'Editor' }, addBtn, ui.undo, ui.redo, el('button', { className: 'b sq only-small', type: 'button', 'aria-label': 'Page settings', title: 'Page settings', html: IC.settings, onclick: () => { if (!preview) select({ kind: 'page' }); } }), ui.msg, ui.preview, ui.publish, b('Close editor', ICONS.close, leave)),
+    menu, ui.side, ui.toast);
+}
+
+function refreshBar() {
+  const d = dirty();
+  const [text, cls] = saving ? ['Publishing…', ''] : status ?? [d ? 'Not published yet' : 'All published', ''];
+  ui.msg.textContent = ui.msg.title = text; ui.msg.className = `ed-msg ${cls}`;
+  ui.undo.disabled = !past.length || preview; ui.redo.disabled = !future.length || preview;
+  ui.publish.disabled = !d || saving; ui.publish.textContent = 'Publish';
+  ui.preview.textContent = preview ? 'Edit' : 'Preview';
+}
+
+let toastTimer;
+function toast(text) {
+  ui.toast.replaceChildren(el('span', {}, text), el('button', { type: 'button', onclick: undo }, 'Undo'));
+  ui.toast.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { ui.toast.hidden = true; }, 7000);
+}
+
+function field(label, o, key, { tag = 'input', redraw = draw, undoKey, ...more } = {}) {
+  const n = el(tag, { ...(tag === 'input' && { type: 'text' }), value: o[key] ?? '', 'data-field': key, ...more, oninput: () => change(() => {
+    if (n.value || key !== 'note') o[key] = n.value; else delete o[key];
+  }, { key: undoKey ?? `${o.id ?? 'page'}.${key}`, redraw, panel: false }) });
+  return el('label', {}, label, n);
+}
+
+function pictureField(target, path, remove) {
+  return el('div', { className: 'pic-field' },
+    el('button', { className: 'pic-box', type: 'button', 'aria-label': path ? 'Change picture' : 'Add picture', onclick: () => choosePicture(target) }, path ? el('img', { src: src(path), alt: '' }) : el('span', { html: IC.picture })),
+    el('div', {}, el('button', { className: 'b', type: 'button', onclick: () => choosePicture(target) }, path ? 'Change picture' : 'Add picture'),
+      path && el('button', { className: 'b quiet', type: 'button', onclick: () => change(remove) }, 'Remove')));
+}
+
+function addSocial() {
+  const used = draft.profile.socials.map((s) => s.type);
+  const type = Object.keys(SOCIALS).find((t) => !used.includes(t)) ?? 'website';
+  change(() => { draft.profile.socials.push({ type, url: '' }); sel = { kind: 'social', i: draft.profile.socials.length - 1 }; });
+  ui.side.querySelector('[data-field=url]').focus();
+}
+
+function inspect() {
+  const p = draft.profile, t = draft.theme;
+  let title, body;
+  if (sel?.kind === 'link') {
+    const l = link(sel.id), one = { redraw: () => drawOne(l) };
+    title = l.type === 'link' ? 'Link' : 'Heading';
+    const test = el('a', { className: 'test', target: '_blank', rel: 'noopener' }, 'Test link');
+    const check = () => { const u = safeUrl(l.url); test.hidden = !u; if (u) test.href = u; };
+    check();
+    body = l.type === 'heading' ? [field('Heading', l, 'title', one)] : [
+      field('Title', l, 'title', one),
+      el('div', { className: 'with-test' }, field('Web address', l, 'url', { redraw: () => { drawOne(l); check(); }, inputMode: 'url', placeholder: 'https://', autocapitalize: 'off', spellcheck: false }), test),
+      field('Small text (optional)', l, 'note', one),
+      el('fieldset', {}, el('legend', {}, 'Style'), el('div', { className: 'styles' }, Object.entries(LAYOUTS).map(([k, name]) =>
+        el('button', { type: 'button', className: `style ${k}`, 'aria-pressed': String(l.layout === k), onclick: () => change(() => { l.layout = k; }) }, el('i', {}), name)))),
+      l.layout === 'featured' && !l.image && el('p', {}, 'Add a picture to see the large style.'),
+      pictureField(l.id, l.image, () => { delete l.image; }),
+    ];
+    const shown = el('input', { type: 'checkbox', checked: !l.hidden, onchange: () => toggleHidden(l) });
+    body.push(el('label', { className: 'check' }, shown, 'Show on the page'),
+      el('button', { className: 'b red', type: 'button', onclick: () => remove(l) }, l.type === 'link' ? 'Delete link' : 'Delete heading'));
+  } else if (sel?.kind === 'social') {
+    const s = p.socials[sel.i], i = sel.i;
+    title = 'Social icon';
+    body = [
+      el('div', { className: 'icons', role: 'group', 'aria-label': 'Icon' }, Object.entries(SOCIALS).map(([k, [name, svg]]) =>
+        el('button', { type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(s.type === k), html: svg, onclick: () => change(() => { s.type = k; }) }))),
+      field(s.type === 'email' ? 'Email address' : 'Web address', s, 'url', { undoKey: `social${i}`, inputMode: s.type === 'email' ? 'email' : 'url', autocapitalize: 'off', spellcheck: false }),
+      !safeUrl(s.url) && el('p', {}, 'Visitors only see this icon once it has an address.'),
+      el('button', { className: 'b red', type: 'button', onclick: () => { change(() => { p.socials.splice(i, 1); sel = null; }); toast('Removed icon'); } }, 'Remove icon')];
+  } else if (sel?.kind === 'profile') {
+    title = 'Profile';
+    body = [pictureField('photo', p.photo, () => { delete p.photo; }), field('Name', p, 'name'), field('Bio', p, 'bio', { tag: 'textarea' })];
+  } else {
+    title = 'Page';
+    const colour = (label, key) => field(label, t, key, { type: 'color' });
+    body = [
+      el('p', {}, 'Click anything on the page to change it. Drag the dots to move it.'),
+      el('fieldset', {}, el('legend', {}, 'Colours'), el('div', { className: 'cols' }, colour('Background', 'background'), colour('Text', 'text'), colour('Button text', 'buttonText'))),
+      el('fieldset', {}, el('legend', {}, 'This browser'),
+        el('button', { className: 'b', type: 'button', onclick: () => { if (!confirm('Remove the saved GitHub token from this browser? You’ll need to paste one to edit again.')) return; store.key.clear(); leave(); } }, 'Remove saved token'))];
+  }
+  ui.side.classList.toggle('open', !!sel);
+  ui.side.replaceChildren(el('div', { className: 'ed-title' }, el('b', {}, title), sel ? el('button', { className: 'b sq', type: 'button', 'aria-label': 'Done', html: ICONS.close, onclick: () => select(null) }) : ''),
+    el('div', { className: 'ed-body' }, ...body.filter(Boolean)));
+}
+
+addEventListener('keydown', (e) => {
+  if (!active || document.querySelector('dialog')) return;
+  const k = e.key.toLowerCase(), cmd = e.metaKey || e.ctrlKey;
+  if (cmd && k === 's') { e.preventDefault(); if (!ui.publish.disabled) publish(); }
+  else if (cmd && (k === 'z' || k === 'y') && !preview) { e.preventDefault(); document.activeElement?.blur(); if (k === 'y' || e.shiftKey) redo(); else undo(); }
+  else if (e.key === 'Escape' && !document.querySelector(':popover-open')) { document.activeElement?.blur(); select(null); }
+});
+
+/* ---------- Publishing ---------- */
 
 async function publish() {
+  document.activeElement?.blur();
   const bad = draft.links.find((l) => l.type === 'link' && !l.hidden && !safeUrl(l.url));
-  if (bad) { openId = bad.id; message = [`“${bad.title || 'Untitled'}” needs a web address`, 'bad']; return showEditor(); }
-  draft.updated = new Date().toISOString();
-  const text = json(draft), stamp = draft.updated, used = JSON.stringify(draft);
-  const files = { 'content.json': text, 'links.md': store.toMarkdown(draft) };
-  for (const [path, i] of Object.entries(newImages)) if (!i.saved && used.includes(path)) files[path] = i.bytes;
-  saving = true; dirty = false; message = null; updateBar();
+  if (bad) {
+    if (preview) ui.preview.click();
+    select({ kind: 'link', id: bad.id });
+    status = ['Add a web address to this link, or hide it', 'bad']; refreshBar();
+    node(bad.id).scrollIntoView({ block: 'center' });
+    return ui.side.querySelector('[data-field=url]').focus();
+  }
+  const stamp = new Date().toISOString();
+  const out = { ...structuredClone(draft), updated: stamp }, snapshot = JSON.stringify(draft);
+  const files = { 'content.json': json(out), 'links.md': store.toMarkdown(out) };
+  for (const [path, i] of Object.entries(newImages)) if (!i.saved && snapshot.includes(path)) files[path] = i.bytes;
+  saving = true; status = null; refreshBar();
   try {
     const shas = await store.save(token, 'Update links page', files, baseSha);
     baseSha = shas['content.json'];
     for (const path of Object.keys(files)) if (newImages[path]) newImages[path].saved = true;
-    saving = false;
-    if (!dirty) message = ['Published. Going live, about a minute…', 'good'];
-    updateBar();
-    waitUntilLive(stamp);
+    published = snapshot; saving = false;
+    status = dirty() ? null : ['Published, going live…', 'good'];
+    refreshBar(); waitUntilLive(stamp);
   } catch (e) {
-    saving = false; dirty = true;
-    if (e instanceof store.KeyError) message = [`${e.message} Log out, then choose “Forgot password”.`, 'bad'];
-    else message = [e.message, 'bad'];
-    updateBar();
+    saving = false; status = [e.message, 'bad']; refreshBar();
+    if (e instanceof store.KeyError) askForKey(publish, `${e.message} Your changes are still here; paste a new token to publish them.`);
   }
 }
 
 async function waitUntilLive(stamp) {
   for (let i = 0; i < 40; i++) {
-    await new Promise((r) => setTimeout(r, 6000));
-    if (!draft || draft.updated !== stamp) return;
+    await new Promise((r) => setTimeout(r, 5000));
     const live = await fetch(`content.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
-    if (live?.updated === stamp) { if (!dirty) { message = ['Live now', 'good']; if (panel?.contains(bar.msg)) updateBar(); } return; }
+    if (live?.updated === stamp) { if (!dirty() && !saving) { status = ['Live now', 'good']; refreshBar(); } return; }
+    if (live?.updated > stamp) return;
   }
 }
 
-addEventListener('beforeunload', (e) => { if (dirty || saving) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (dirty() || saving) e.preventDefault(); });

@@ -1,6 +1,6 @@
 # Anita Carr links page
 
-A self-hosted links page. Visitors see the links; adding `#edit` to the address (or pressing Edit at the bottom) opens the password-protected editor.
+A self-hosted links page. Visitors see the links. To edit, press I three times (or add `#edit` to the address, which works on phones), enter the PIN, and paste a GitHub token the first time.
 
 | File | What it is |
 | --- | --- |
@@ -8,8 +8,7 @@ A self-hosted links page. Visitors see the links; adding `#edit` to the address 
 | `links.md` | Readable copy of the page, rewritten on every publish |
 | `images/` | Pictures, served by GitHub Pages' CDN |
 | `index.html`, `style.css`, `app.js` | The public page |
-| `editor.js`, `editor.css`, `store.js` | The editor, login and saving |
-| `login.json` | The GitHub key, encrypted with the editor password (created during setup) |
+| `editor.js`, `editor.css`, `store.js` | The editor, PIN and saving |
 
 ## Changing the code
 
@@ -19,4 +18,6 @@ After changing any `.js` or `.css` file, run `sh version.sh`. It gives the files
 
 There is no server. Publishing makes a commit to this repository, and GitHub Pages updates the site about a minute later. Any change can be undone from the commit history.
 
-The GitHub key should only have access to this repository (Contents: read and write). `login.json` is public, so its safety depends on a long, unique password. If the password leaks, delete the key in GitHub's settings, then use "Forgot password" to set up a new one.
+The GitHub token is what protects the page. It is stored only in the browser it was pasted into, and should be a fine-grained token with access to this repository alone (Contents: read and write). The PIN just keeps visitors out of the editor screen; it is not a security measure, because this code is public.
+
+If a device with a saved token is lost, delete the token at https://github.com/settings/personal-access-tokens and make a new one.

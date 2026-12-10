@@ -70,7 +70,7 @@ function openSheet(title, ...kids) {
 
 function share(title, url) {
   const box = el('input', { type: 'text', value: url, readOnly: true, 'aria-label': 'Link', onclick: () => box.select() });
-  const copy = el('button', { className: 'wide', type: 'button', onclick: async () => {
+  const copy = el('button', { className: 'wide', type: 'button', autofocus: true, onclick: async () => {
     let ok = false;
     try { await navigator.clipboard.writeText(url); ok = true; }
     catch { box.focus(); box.select(); ok = document.execCommand('copy'); } // some browsers block the newer way
@@ -144,7 +144,7 @@ export function render(c, src = (p) => p) {
         el('a', { href: safeUrl(s.url), target: '_blank', rel: 'noopener', 'aria-label': SOCIALS[s.type][0], html: SOCIALS[s.type][1] })))),
     links,
     el('footer', { className: 'foot' }, el('a', { href: '#edit' }, 'Edit')),
-    el('button', { className: 'round', type: 'button', 'aria-label': 'Share this page', html: ICONS.share, onclick: () => share(p.name, location.href.split('#')[0]) }));
+    el('button', { className: 'round', type: 'button', 'aria-label': 'Share this page', html: ICONS.share, onclick: () => share(p.name, location.origin + location.pathname) }));
   page.removeAttribute('aria-busy');
 }
 
@@ -156,7 +156,7 @@ async function start() {
   } catch {
     document.getElementById('page').replaceChildren(el('p', { className: 'plain' }, 'The links didn’t load. Please refresh the page.'));
   }
-  const maybeEdit = async () => { if (location.hash === '#edit') (await import('./editor.js?v=20261210182250')).open(); };
+  const maybeEdit = async () => { if (location.hash === '#edit') (await import('./editor.js?v=20261210182400')).open(); };
   addEventListener('hashchange', maybeEdit);
   maybeEdit();
 }

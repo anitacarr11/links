@@ -1,5 +1,5 @@
-import { el, render, safeUrl, ICONS, SOCIALS } from './app.js';
-import * as store from './store.js';
+import { el, render, safeUrl, ICONS, SOCIALS } from './app.js?v=20261210182250';
+import * as store from './store.js?v=20261210182250';
 
 const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const UP = I('<path d="m5 14 7-7 7 7"/>'), DOWN = I('<path d="m5 10 7 7 7-7"/>'), GRIP = I('<path d="M4 9h16M4 15h16"/>');
@@ -14,7 +14,7 @@ const json = (o) => JSON.stringify(o, null, 2) + '\n';
 
 export async function open() {
   if (panel) return;
-  if (!document.querySelector('link[href="editor.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'editor.css' }));
+  if (!document.querySelector('link[href^="editor.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'editor.css?v=20261210182250' }));
   panel = el('aside', { className: 'ed', 'aria-label': 'Editor' });
   document.body.append(panel);
   document.body.classList.add('editing');

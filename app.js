@@ -69,11 +69,24 @@ function openSheet(title, ...kids) {
 }
 
 function share(title, url) {
-  const copy = el('button', { className: 'wide light', type: 'button', onclick: async () => {
-    try { await navigator.clipboard.writeText(url); copy.textContent = 'Copied'; }
-    catch { copy.textContent = url; }
-  } }, 'Copy link');
-  openSheet(title, navigator.share && el('button', { className: 'wide', type: 'button', onclick: () => navigator.share({ title, url }).catch(() => {}) }, 'Share'), copy);
+  const box = el('input', { type: 'text', value: url, readOnly: true, 'aria-label': 'Link', onclick: () => box.select() });
+  const copy = el('button', { className: 'wide', type: 'button', onclick: async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; }
+    catch { box.focus(); box.select(); ok = document.execCommand('copy'); } // some browsers block the newer way
+    copy.textContent = ok ? 'Copied' : 'Selected';
+    if (!ok) box.select(); // the link is highlighted, ready to copy by hand
+    setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+  } }, 'Copy');
+  const q = encodeURIComponent;
+  const via = (name, href) => el('a', { className: 'wide light', href, target: '_blank', rel: 'noopener' }, name);
+  openSheet(`Share ${title}`,
+    el('div', { className: 'copy' }, box, copy),
+    el('div', { className: 'via' },
+      via('WhatsApp', `https://wa.me/?text=${q(`${title} ${url}`)}`),
+      via('Facebook', `https://www.facebook.com/sharer/sharer.php?u=${q(url)}`),
+      via('Email', `mailto:?subject=${q(title)}&body=${q(url)}`),
+      navigator.share && el('button', { className: 'wide light', type: 'button', onclick: () => navigator.share({ title, url }).catch(() => {}) }, 'More…')));
 }
 
 function card(l, src) {
@@ -124,7 +137,7 @@ export function render(c, src = (p) => p) {
   page.replaceChildren(
     el('header', {},
       el('div', { className: p.photo ? 'hero' : 'hero no-photo' },
-        p.photo && el('div', { className: 'hero-photo' }, el('img', { src: src(p.photo), alt: 'Anita Carr' }), el('img', { src: src(p.photo), alt: '', className: 'soft' })),
+        p.photo && el('div', { className: 'hero-photo' }, el('img', { src: src(p.photo), alt: 'Anita Carr' })),
         el('h1', {}, p.name)),
       p.bio && el('p', { className: 'bio' }, p.bio),
       el('nav', { className: 'socials', 'aria-label': 'Social links' }, p.socials.filter((s) => SOCIALS[s.type] && safeUrl(s.url)).map((s) =>
@@ -143,7 +156,7 @@ async function start() {
   } catch {
     document.getElementById('page').replaceChildren(el('p', { className: 'plain' }, 'The links didn’t load. Please refresh the page.'));
   }
-  const maybeEdit = async () => { if (location.hash === '#edit') (await import('./editor.js')).open(); };
+  const maybeEdit = async () => { if (location.hash === '#edit') (await import('./editor.js?v=20261210182250')).open(); };
   addEventListener('hashchange', maybeEdit);
   maybeEdit();
 }

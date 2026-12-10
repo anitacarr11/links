@@ -59,10 +59,12 @@ export function playerFor(url) {
 }
 
 function openSheet(title, ...kids) {
+  document.querySelectorAll('dialog').forEach((x) => x.remove()); // only ever one pop-up
+  const shut = () => { d.close(); d.remove(); };
   const d = el('dialog', { 'aria-label': title },
     el('div', { className: 'sheet' }, el('h2', {}, title), ...kids),
-    el('button', { className: 'close', type: 'button', 'aria-label': 'Close', html: ICONS.close, onclick: () => d.close() }));
-  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    el('button', { className: 'close', type: 'button', 'aria-label': 'Close', html: ICONS.close, onclick: shut }));
+  d.addEventListener('click', (e) => { if (e.target === d) shut(); });
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();
@@ -156,7 +158,7 @@ async function start() {
   } catch {
     document.getElementById('page').replaceChildren(el('p', { className: 'plain' }, 'The links didn’t load. Please refresh the page.'));
   }
-  const maybeEdit = async () => { if (location.hash === '#edit') (await import('./editor.js?v=20261210182400')).open(); };
+  const maybeEdit = async () => { if (location.hash === '#edit') (await import('./editor.js?v=20261210182509')).open(); };
   addEventListener('hashchange', maybeEdit);
   maybeEdit();
 }

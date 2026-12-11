@@ -1,5 +1,5 @@
 // Saving. The site lives in a GitHub repository, and saving is a commit to it. The GitHub token is kept on a small
-// Cloudflare server (server/worker.js); this browser only holds a device pass that the server gives for the PIN.
+// Cloudflare server (server/worker.js); this browser only holds a device pass that the server gives for the passcode.
 export const REPO = 'anitacarr11/links';
 export const BRANCH = 'main';
 export const SERVER = 'https://links-editor.anitacarr.workers.dev';
@@ -20,7 +20,7 @@ export const pass = {
   clear() { try { localStorage.removeItem(SLOT); localStorage.removeItem('links-editor-key'); } catch { /* nothing stored */ } },
 };
 
-// Thrown when the PIN has to be entered (again).
+// Thrown when the passcode has to be entered (again).
 export class KeyError extends Error {}
 
 async function call(path, method = 'GET', body, auth) {
@@ -33,7 +33,7 @@ async function call(path, method = 'GET', body, auth) {
   } catch { throw new Error('Couldn’t reach the editor server. Check your internet connection and try again.'); }
   const data = await r.json().catch(() => ({}));
   if (r.ok) return data;
-  if (r.status === 401) throw new KeyError(data.message || 'Please enter your PIN again.');
+  if (r.status === 401) throw new KeyError(data.message || 'Please enter your passcode again.');
   if (r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0') throw new Error('GitHub is busy. Wait a few minutes and try again.');
   throw Object.assign(new Error(data.message || `Saving didn’t work (error ${r.status}).`), { status: r.status });
 }
@@ -46,7 +46,7 @@ export async function login(password) {
 
 function api(path, method, body) {
   const p = pass.get();
-  if (!p) throw new KeyError('Please enter your PIN again.');
+  if (!p) throw new KeyError('Please enter your passcode again.');
   return call('/gh' + path, method, body, p);
 }
 

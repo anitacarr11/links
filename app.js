@@ -147,7 +147,7 @@ export function render(c, src = (p) => p, editing = false) {
       el('nav', { className: 'socials', 'aria-label': 'Social links' }, p.socials.filter((s) => editing || (SOCIALS[s.type] && safeUrl(s.url))).map((s) => editing ? el('button', { type: 'button', 'aria-label': `Edit ${SOCIALS[s.type][0]}`, html: SOCIALS[s.type][1] }) :
         el('a', { href: safeUrl(s.url), target: '_blank', rel: 'noopener', 'aria-label': SOCIALS[s.type][0], html: SOCIALS[s.type][1] })))),
     links,
-    el('footer', { className: 'foot' }),
+    el('footer', { className: 'foot' }, !editing && el('a', { className: 'edit-link', href: 'edit/' }, 'Edit')),
     !editing && el('button', { className: 'round', type: 'button', 'aria-label': 'Share this page', html: ICONS.share, onclick: () => share(p.name, location.origin + location.pathname) }) || '');
   page.removeAttribute('aria-busy');
 }
@@ -160,7 +160,7 @@ async function start() {
   } catch {
     document.getElementById('page').replaceChildren(el('p', { className: 'plain' }, 'The links didn’t load. Please refresh the page.'));
   }
-  const edit = async () => (await import('./editor.js?v=20261211110504')).open();
+  const edit = async () => (await import('./editor.js?v=20261211110742')).open();
   const fromHash = () => { if (location.hash === '#edit') edit(); };
   addEventListener('hashchange', fromHash);
   fromHash();

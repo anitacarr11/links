@@ -1,6 +1,6 @@
 // The editor. You work on the page itself: click something to select it, type straight onto it, drag to reorder.
-import { el, render, card, openSheet, safeUrl, ICONS, SOCIALS } from './app.js?v=20261211110504';
-import * as store from './store.js?v=20261211110504';
+import { el, render, card, openSheet, safeUrl, ICONS, SOCIALS } from './app.js?v=20261211110742';
+import * as store from './store.js?v=20261211110742';
 
 const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC = {
@@ -31,23 +31,25 @@ const dirty = () => active && JSON.stringify(draft) !== published;
 
 export function open() {
   if (opening || active || document.querySelector('dialog')) return;
-  if (!document.querySelector('link[href^="editor.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'editor.css?v=20261211110504' }));
+  if (!document.querySelector('link[href^="editor.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'editor.css?v=20261211110742' }));
   if (store.pass.get()) enter(); else askPassword(enter);
 }
 
 function askPassword(then, why) {
-  const pin = el('input', { className: 'pin', type: 'password', inputMode: 'numeric', autocomplete: 'off', maxLength: 4, autofocus: true, 'aria-label': 'PIN', 'aria-describedby': 'pin-msg' });
-  const msg = el('p', { className: 'ed-err', id: 'pin-msg', role: 'alert' }, why ?? '');
-  let busy = false;
-  pin.addEventListener('input', async () => {
-    pin.value = pin.value.replace(/\D/g, '');
-    if (pin.value.length < 4 || busy) return;
-    busy = true; pin.readOnly = true; msg.textContent = 'Checking…';
-    try { await store.login(pin.value); shut(); then(); }
-    catch (x) { msg.textContent = x.message; pin.value = ''; busy = false; pin.readOnly = false; pin.focus(); }
-  });
-  const shut = openSheet('Enter PIN', pin, msg, el('p', { className: 'fine' }, 'This device stays logged in for a year.'));
-  pin.focus();
+  const input = el('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true, autofocus: true, enterKeyHint: 'go' });
+  const user = el('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'links.anitacarr.com.au', hidden: true, readOnly: true });
+  const err = el('p', { className: 'ed-err', role: 'alert' }, why ?? '');
+  const btn = el('button', { className: 'wide' }, 'Open editor');
+  const shut = openSheet('Edit your links',
+    el('form', { className: 'key-form', onsubmit: async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      btn.disabled = true; btn.textContent = 'Checking…';
+      try { await store.login(input.value); shut(); then(); }
+      catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = 'Open editor'; input.value = ''; input.focus(); }
+    } }, user, el('label', {}, 'Passcode', input), err, btn),
+    el('p', { className: 'fine' }, 'This device stays logged in for a year.'));
+  input.focus();
 }
 
 async function enter() {
@@ -423,7 +425,7 @@ function inspect() {
       el('p', {}, 'Click anything on the page to change it. Drag the dots to move it.'),
       el('fieldset', {}, el('legend', {}, 'Colours'), el('div', { className: 'cols' }, colour('Background', 'background'), colour('Text', 'text'), colour('Button text', 'buttonText'))),
       el('fieldset', {}, el('legend', {}, 'This browser'),
-        el('button', { className: 'b', type: 'button', onclick: () => { if (!confirm('Log out of the editor on this device? You’ll need the PIN to edit again.')) return; store.pass.clear(); leave(); } }, 'Log out on this device'))];
+        el('button', { className: 'b', type: 'button', onclick: () => { if (!confirm('Log out of the editor on this device? You’ll need the passcode to edit again.')) return; store.pass.clear(); leave(); } }, 'Log out on this device'))];
   }
   ui.side.classList.toggle('open', !!sel);
   ui.side.replaceChildren(el('div', { className: 'ed-title' }, el('b', {}, title), sel ? el('button', { className: 'b sq', type: 'button', 'aria-label': 'Done', html: ICONS.close, onclick: () => select(null) }) : ''),

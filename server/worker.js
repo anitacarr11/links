@@ -1,21 +1,20 @@
 // The editor's helper, run free on Cloudflare Workers. It keeps the GitHub token so no browser ever needs it:
-// the editor logs in with the PIN, gets a device pass back, and sends its saves through here.
+// the editor logs in with the passcode, gets a device pass back, and sends its saves through here.
 // Secrets (set with `npx wrangler secret put NAME`, never written in this file):
-//   PASSWORD      the editor PIN (or password), 4 characters or more
+//   PASSWORD      the editor passcode, 4 characters or more
 //   GITHUB_TOKEN  a fine-grained token for anitacarr11/links only, Contents: read and write
 //   SESSION_KEY   random text used to sign device passes; change it (or the password) to log out every device
-// Binding: GUARD, the Guard Durable Object below, which counts wrong PINs one at a time.
+// Binding: GUARD, the Guard Durable Object below, which counts wrong passcodes one at a time.
 //
-// Rate limiting: a 4-digit PIN has only 10,000 possibilities, so wrong guesses are made very slow. After 5 wrong PINs
-// in a row (from anyone, anywhere) the login waits 15 minutes; every further lockout doubles the wait, up to 7 days.
-// That allows a few hundred guesses in the first month and 5 a week after, so guessing all 10,000 would take decades.
-// A correct PIN resets it. Devices that are already logged in keep working during a lockout.
+// Rate limiting: wrong guesses are made very slow. After 5 wrong passcodes in a row (from anyone, anywhere) the login
+// waits 15 minutes; every further lockout doubles the wait, up to 7 days, so only a few guesses a week get through.
+// A correct passcode resets it. Devices that are already logged in keep working during a lockout.
 
 const REPO = 'anitacarr11/links';
 const BRANCH = 'main';
 const ORIGINS = ['https://links.anitacarr.com.au', 'http://localhost:8871'];
 const PASS_DAYS = 365;       // how long a device stays logged in
-const TRIES = 5;             // wrong PINs in a row before a lockout
+const TRIES = 5;             // wrong passcodes in a row before a lockout
 const FIRST_WAIT = 15 * 60e3; // first lockout; each one after doubles
 const LONGEST_WAIT = 7 * 86400e3;
 
@@ -61,12 +60,12 @@ const wait = (ms) => {
   return h < 48 ? `${h} hours` : `${Math.ceil(h / 24)} days`;
 };
 
-// Counts wrong PINs. A Durable Object handles one request at a time, so many guesses sent at once can't slip past
+// Counts wrong passcodes. A Durable Object handles one request at a time, so many guesses sent at once can't slip past
 // the count the way they could with an ordinary store.
 export class Guard {
   constructor(state, env) { this.state = state; this.env = env; }
   async fetch(req) {
-    const { pin } = await req.json();
+    const { pin } = await req.json(); // the passcode
     return this.state.blockConcurrencyWhile(async () => {
       const now = Date.now();
       const s = (await this.state.storage.get('s')) || { wrong: 0, lockouts: 0, lockedUntil: 0 };
@@ -111,13 +110,13 @@ export default {
         const exp = Math.floor(Date.now() / 1000) + PASS_DAYS * 86400;
         return reply({ pass: `${exp}.${await sign(env, `pass:${exp}`)}`, expires: exp });
       }
-      if (g.lockedUntil) return reply({ error: 'locked', message: `Too many wrong PINs. Try again in ${wait(g.lockedUntil - Date.now())}.` }, 429);
-      return reply({ error: 'wrong', message: `Wrong PIN. ${g.left} more ${g.left === 1 ? 'try' : 'tries'}, then it locks for ${wait(g.nextWait)}.` }, 401);
+      if (g.lockedUntil) return reply({ error: 'locked', message: `Too many wrong passcodes. Try again in ${wait(g.lockedUntil - Date.now())}.` }, 429);
+      return reply({ error: 'wrong', message: `Wrong passcode. ${g.left} more ${g.left === 1 ? 'try' : 'tries'}, then it locks for ${wait(g.nextWait)}.` }, 401);
     }
 
     if (url.pathname.startsWith('/gh/')) {
       const pass = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
-      if (!(await validPass(env, pass))) return reply({ error: 'login', message: 'Please enter your PIN again.' }, 401);
+      if (!(await validPass(env, pass))) return reply({ error: 'login', message: 'Please enter your passcode again.' }, 401);
       const path = url.pathname.slice(3) + url.search;
       if (!ALLOWED.some(([m, re]) => m === req.method && re.test(path))) return reply({ error: 'not-allowed', message: 'The editor can’t do that.' }, 403);
       const r = await fetch(`https://api.github.com/repos/${REPO}${path}`, {

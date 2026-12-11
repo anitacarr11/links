@@ -8,7 +8,6 @@ Entrepreneur, writer & podcaster focused on rebuilding after divorce, ADHD, pare
 
 ## Links
 
-- [HaptiQ Christmas Photo Session $100](<https://calendly.com/anitacarr/new-meeting>)
 - [Sign Up to be the first to hear about online courses & events](<https://www.anitacarr.com.au/contact/email-sign-up>)
 - [The HaptiQ Store](<https://haptiqstore.myshopify.com>)
 - [Op Shopping with Anita](<https://calendly.com/anitacarr/mum-s-like-to-op-shop>)

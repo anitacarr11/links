@@ -1,0 +1,13 @@
+name = "links-editor"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Counts wrong PINs (see Guard in worker.js). Durable Objects are free on the SQLite storage backend.
+[[durable_objects.bindings]]
+name = "GUARD"
+class_name = "Guard"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Guard"]

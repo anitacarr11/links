@@ -1,6 +1,6 @@
 # Anita Carr links page
 
-A self-hosted links page. Visitors see the links. To edit, open https://links.anitacarr.com.au/edit on any phone or computer, enter the PIN, and paste a GitHub token the first time on each device.
+A self-hosted links page. Visitors see the links. To edit, open https://links.anitacarr.com.au/edit on any phone or computer and enter the PIN. Each device stays logged in for a year.
 
 | File | What it is |
 | --- | --- |
@@ -10,6 +10,7 @@ A self-hosted links page. Visitors see the links. To edit, open https://links.an
 | `index.html`, `style.css`, `app.js` | The public page |
 | `editor.js`, `editor.css`, `store.js` | The editor, PIN and saving |
 | `edit/index.html` | The /edit address, which opens the editor |
+| `server/` | The editor server on Cloudflare Workers, which holds the GitHub token |
 
 ## Changing the code
 
@@ -17,8 +18,11 @@ After changing any `.js` or `.css` file, run `sh version.sh`. It gives the files
 
 ## How editing works
 
-There is no server. Publishing makes a commit to this repository, and GitHub Pages updates the site about a minute later. Any change can be undone from the commit history.
+Publishing makes a commit to this repository, and GitHub Pages updates the site about a minute later. Any change can be undone from the commit history.
 
-The GitHub token is what protects the page. It is stored only in the browser it was pasted into, and should be a fine-grained token with access to this repository alone (Contents: read and write). The PIN just keeps visitors out of the editor screen; it is not a security measure, because this code is public.
+The GitHub token lives only on the editor server (a free Cloudflare Worker, `server/worker.js`), never in a browser or in this repository. The server checks the PIN, gives the device a pass, and only allows the few GitHub calls that saving the page needs. After 5 wrong PINs in a row the login locks for 15 minutes, and each lockout after that doubles, up to 7 days; a correct PIN resets it. Devices already logged in keep working.
 
-If a device with a saved token is lost, delete the token at https://github.com/settings/personal-access-tokens and make a new one.
+Server jobs, run inside `server/`:
+- Change the PIN (also logs out every device): `npx wrangler secret put PASSWORD`
+- Replace the GitHub token when it expires: `npx wrangler secret put GITHUB_TOKEN`
+- Log out every device without changing the PIN: `npx wrangler secret put SESSION_KEY` with any new random text

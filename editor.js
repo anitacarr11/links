@@ -1,6 +1,6 @@
 // The editor. You work on the page itself: click something to select it, type straight onto it, drag to reorder.
-import { el, render, card, openSheet, safeUrl, ICONS, SOCIALS } from './app.js?v=20261211103553';
-import * as store from './store.js?v=20261211103553';
+import { el, render, card, openSheet, safeUrl, ICONS, SOCIALS } from './app.js?v=20261211110504';
+import * as store from './store.js?v=20261211110504';
 
 const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC = {
@@ -18,7 +18,7 @@ const page = document.getElementById('page');
 const json = (o) => JSON.stringify(o, null, 2) + '\n';
 
 let opening = false, active = false;
-let token, draft, published, baseSha;
+let draft, published, baseSha;
 let sel = null;              // what is selected: { kind: 'link', id } | { kind: 'social', i } | { kind: 'profile' } | { kind: 'page' } | null
 let past = [], future = [], lastKey = null, lastAt = 0;
 let saving = false, preview = false, status = null, ui;
@@ -27,65 +27,37 @@ const src = (p) => newImages[p]?.url ?? p;
 const link = (id) => draft.links.find((l) => l.id === id);
 const dirty = () => active && JSON.stringify(draft) !== published;
 
-/* ---------- Getting in: PIN, then GitHub token ---------- */
+/* ---------- Getting in: the password, once per device ---------- */
 
 export function open() {
   if (opening || active || document.querySelector('dialog')) return;
-  if (!document.querySelector('link[href^="editor.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'editor.css?v=20261211103553' }));
+  if (!document.querySelector('link[href^="editor.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'editor.css?v=20261211110504' }));
+  if (store.pass.get()) enter(); else askPassword(enter);
+}
+
+function askPassword(then, why) {
   const pin = el('input', { className: 'pin', type: 'password', inputMode: 'numeric', autocomplete: 'off', maxLength: 4, autofocus: true, 'aria-label': 'PIN', 'aria-describedby': 'pin-msg' });
-  const msg = el('p', { className: 'ed-err', id: 'pin-msg', role: 'alert' });
+  const msg = el('p', { className: 'ed-err', id: 'pin-msg', role: 'alert' }, why ?? '');
   let busy = false;
   pin.addEventListener('input', async () => {
     pin.value = pin.value.replace(/\D/g, '');
-    if (pin.value) msg.textContent = '';
     if (pin.value.length < 4 || busy) return;
-    busy = true; pin.readOnly = true;
-    const ok = await store.checkPin(pin.value);
-    busy = false; pin.readOnly = false;
-    if (!pin.isConnected) return;
-    if (!ok) { pin.value = ''; msg.textContent = 'Wrong PIN'; return pin.focus(); }
-    shut();
-    token = store.key.get();
-    if (token) enter(); else askForKey(enter);
+    busy = true; pin.readOnly = true; msg.textContent = 'Checking…';
+    try { await store.login(pin.value); shut(); then(); }
+    catch (x) { msg.textContent = x.message; pin.value = ''; busy = false; pin.readOnly = false; pin.focus(); }
   });
-  const shut = openSheet('Enter PIN', pin, msg);
+  const shut = openSheet('Enter PIN', pin, msg, el('p', { className: 'fine' }, 'This device stays logged in for a year.'));
   pin.focus();
-}
-
-function askForKey(then, why) {
-  const [owner, name] = store.REPO.split('/');
-  const q = new URLSearchParams({ name: 'Links page editor', description: 'Lets the links page save changes', target_name: owner, expires_in: '365', contents: 'write' });
-  const input = el('input', { type: 'password', autocomplete: 'off', required: true, placeholder: 'github_pat_…', autofocus: true });
-  const err = el('p', { className: 'ed-err', role: 'alert' }, why ?? '');
-  const btn = el('button', { className: 'wide' }, 'Save token');
-  const shut = openSheet('Paste your GitHub token',
-    el('form', { className: 'key-form', onsubmit: async (e) => {
-      e.preventDefault();
-      const t = input.value.trim();
-      err.textContent = '';
-      if (!t.startsWith('github_pat_')) { err.textContent = 'Use a fine-grained token, which starts with github_pat_. Other kinds can reach your whole GitHub account.'; return; }
-      btn.disabled = true; btn.textContent = 'Checking…';
-      try { await store.checkKey(t); store.key.set(t); token = t; shut(); then(); }
-      catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = 'Save token'; }
-    } }, el('label', {}, 'GitHub token', input), err, btn),
-    el('details', { className: 'how' }, el('summary', {}, 'How to get a token'),
-      el('ol', {},
-        el('li', {}, 'Open ', el('a', { target: '_blank', rel: 'noopener', href: `https://github.com/settings/personal-access-tokens/new?${q}` }, 'GitHub’s token page'), '.'),
-        el('li', {}, `Under Repository access, pick “Only select repositories” and choose ${name}.`),
-        el('li', {}, 'Check that Permissions lists Contents as “Read and write”.'),
-        el('li', {}, 'Press Generate token, then copy it.'))),
-    el('p', { className: 'fine' }, 'It’s saved in this browser only. Don’t do this on a shared computer.'));
-  input.focus();
 }
 
 async function enter() {
   opening = true;
   try {
-    const r = await store.readContent(token);
+    const r = await store.readContent();
     draft = r.content; baseSha = r.sha; published = JSON.stringify(draft);
   } catch (e) {
     opening = false;
-    if (e instanceof store.KeyError) { store.key.clear(); return askForKey(enter, e.message); }
+    if (e instanceof store.KeyError) { store.pass.clear(); return askPassword(enter, e.message); }
     return openSheet('Couldn’t open the editor', el('p', { className: 'fine' }, e.message));
   }
   opening = false; active = true; past = []; future = []; sel = null; status = null;
@@ -451,7 +423,7 @@ function inspect() {
       el('p', {}, 'Click anything on the page to change it. Drag the dots to move it.'),
       el('fieldset', {}, el('legend', {}, 'Colours'), el('div', { className: 'cols' }, colour('Background', 'background'), colour('Text', 'text'), colour('Button text', 'buttonText'))),
       el('fieldset', {}, el('legend', {}, 'This browser'),
-        el('button', { className: 'b', type: 'button', onclick: () => { if (!confirm('Remove the saved GitHub token from this browser? You’ll need to paste one to edit again.')) return; store.key.clear(); leave(); } }, 'Remove saved token'))];
+        el('button', { className: 'b', type: 'button', onclick: () => { if (!confirm('Log out of the editor on this device? You’ll need the PIN to edit again.')) return; store.pass.clear(); leave(); } }, 'Log out on this device'))];
   }
   ui.side.classList.toggle('open', !!sel);
   ui.side.replaceChildren(el('div', { className: 'ed-title' }, el('b', {}, title), sel ? el('button', { className: 'b sq', type: 'button', 'aria-label': 'Done', html: ICONS.close, onclick: () => select(null) }) : ''),
@@ -484,7 +456,7 @@ async function publish() {
   for (const [path, i] of Object.entries(newImages)) if (!i.saved && snapshot.includes(path)) files[path] = i.bytes;
   saving = true; status = null; refreshBar();
   try {
-    const shas = await store.save(token, 'Update links page', files, baseSha);
+    const shas = await store.save('Update links page', files, baseSha);
     baseSha = shas['content.json'];
     for (const path of Object.keys(files)) if (newImages[path]) newImages[path].saved = true;
     published = snapshot; saving = false;
@@ -492,7 +464,7 @@ async function publish() {
     refreshBar(); waitUntilLive(stamp);
   } catch (e) {
     saving = false; status = [e.message, 'bad']; refreshBar();
-    if (e instanceof store.KeyError) askForKey(publish, `${e.message} Your changes are still here; paste a new token to publish them.`);
+    if (e instanceof store.KeyError) { store.pass.clear(); askPassword(publish, `${e.message} Your changes are still here and will publish after.`); }
   }
 }
 

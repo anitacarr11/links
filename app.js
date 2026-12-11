@@ -160,7 +160,7 @@ async function start() {
   } catch {
     document.getElementById('page').replaceChildren(el('p', { className: 'plain' }, 'The links didn’t load. Please refresh the page.'));
   }
-  const edit = async () => (await import('./editor.js?v=20261211103553')).open();
+  const edit = async () => (await import('./editor.js?v=20261211110504')).open();
   const fromHash = () => { if (location.hash === '#edit') edit(); };
   addEventListener('hashchange', fromHash);
   fromHash();

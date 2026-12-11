@@ -1,6 +1,6 @@
 # Anita Carr links page
 
-A self-hosted links page. Visitors see the links. To edit, press I three times (or add `#edit` to the address, which works on phones), enter the PIN, and paste a GitHub token the first time.
+A self-hosted links page. Visitors see the links. To edit, open https://links.anitacarr.com.au/edit on any phone or computer, enter the PIN, and paste a GitHub token the first time on each device.
 
 | File | What it is |
 | --- | --- |
@@ -9,6 +9,7 @@ A self-hosted links page. Visitors see the links. To edit, press I three times (
 | `images/` | Pictures, served by GitHub Pages' CDN |
 | `index.html`, `style.css`, `app.js` | The public page |
 | `editor.js`, `editor.css`, `store.js` | The editor, PIN and saving |
+| `edit/index.html` | The /edit address, which opens the editor |
 
 ## Changing the code
 

@@ -1,4 +1,4 @@
-// Public page: reads content.json and draws it. The editor loads only when asked for: press I three times, or add #edit.
+// Public page: reads content.json and draws it. The editor loads only when asked for: open /edit (which forwards to #edit).
 const svg = (inner, attrs = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" ${attrs}>${inner}</svg>`;
 const FILL = 'fill="currentColor"';
@@ -160,15 +160,9 @@ async function start() {
   } catch {
     document.getElementById('page').replaceChildren(el('p', { className: 'plain' }, 'The links didn’t load. Please refresh the page.'));
   }
-  const edit = async () => (await import('./editor.js?v=20261210191256')).open();
+  const edit = async () => (await import('./editor.js?v=20261211103553')).open();
   const fromHash = () => { if (location.hash === '#edit') edit(); };
   addEventListener('hashchange', fromHash);
   fromHash();
-  let presses = [];
-  addEventListener('keydown', (e) => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, dialog, [contenteditable]')) return;
-    presses = e.key.toLowerCase() === 'i' ? [...presses, e.timeStamp].filter((t) => e.timeStamp - t < 1500) : [];
-    if (presses.length >= 3) { presses = []; e.preventDefault(); edit(); }
-  });
 }
 start();

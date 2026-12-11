@@ -1,6 +1,6 @@
 // The editor. You work on the page itself: click something to select it, type straight onto it, drag to reorder.
-import { el, render, card, openSheet, safeUrl, ICONS, SOCIALS } from './app.js?v=20261210191256';
-import * as store from './store.js?v=20261210191256';
+import { el, render, card, openSheet, safeUrl, ICONS, SOCIALS } from './app.js?v=20261211103553';
+import * as store from './store.js?v=20261211103553';
 
 const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC = {
@@ -31,7 +31,7 @@ const dirty = () => active && JSON.stringify(draft) !== published;
 
 export function open() {
   if (opening || active || document.querySelector('dialog')) return;
-  if (!document.querySelector('link[href^="editor.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'editor.css?v=20261210191256' }));
+  if (!document.querySelector('link[href^="editor.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'editor.css?v=20261211103553' }));
   const pin = el('input', { className: 'pin', type: 'password', inputMode: 'numeric', autocomplete: 'off', maxLength: 4, autofocus: true, 'aria-label': 'PIN', 'aria-describedby': 'pin-msg' });
   const msg = el('p', { className: 'ed-err', id: 'pin-msg', role: 'alert' });
   let busy = false;

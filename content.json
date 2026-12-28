@@ -17,6 +17,23 @@
   },
   "links": [
     {
+      "id": "600838093",
+      "type": "link",
+      "title": "Sign Up to be the first to hear about online courses & events",
+      "url": "https://www.anitacarr.com.au/contact/email-sign-up",
+      "layout": "button",
+      "image": "images/email-sign-up.webp"
+    },
+    {
+      "id": "9de3ce54-a4af-43af-ae68-d28320a1a25a",
+      "type": "link",
+      "title": "Ask Anita - Recording Only - ADHD Diagnosis",
+      "url": "https://events.humanitix.com/ask-anita-recording-only-adhd-diagnosis",
+      "layout": "button",
+      "note": "This is for the recording only. You will receive it up to 3 days after the live session ",
+      "image": "images/ask-anita-recording-only-adhd-diagnosis-my7370ot.webp"
+    },
+    {
       "id": "5c62f7f9-f311-4a51-a3f7-3ca521d154b3",
       "type": "link",
       "title": "Ask Anita - ADHD Diagnosis",
@@ -33,14 +50,6 @@
       "layout": "button",
       "note": "Ask Anita anything you want on the topic anonymously before an online live answering session ",
       "image": "images/ask-anita-separation-divorce-my715vth.webp"
-    },
-    {
-      "id": "600838093",
-      "type": "link",
-      "title": "Sign Up to be the first to hear about online courses & events",
-      "url": "https://www.anitacarr.com.au/contact/email-sign-up",
-      "layout": "button",
-      "image": "images/email-sign-up.webp"
     },
     {
       "id": "343359784",
@@ -229,5 +238,5 @@
       "image": "images/lifeline-toolkit.webp"
     }
   ],
-  "updated": "2026-12-28T08:44:31.166Z"
+  "updated": "2026-12-28T09:40:45.102Z"
 }

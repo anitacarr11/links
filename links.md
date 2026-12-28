@@ -9,9 +9,10 @@ Entrepreneur, writer & podcaster focused on rebuilding after divorce, ADHD, pare
 ## Links
 
 - [Sign Up to be the first to hear about online courses & events](<https://www.anitacarr.com.au/contact/email-sign-up>)
-- [Ask Anita - Recording Only - ADHD Diagnosis](<https://events.humanitix.com/ask-anita-recording-only-adhd-diagnosis>) (This is for the recording only. You will receive it up to 3 days after the live session )
-- [Ask Anita - ADHD Diagnosis](<https://events.humanitix.com/ask-anita-adhd-diagnosis>) (Ask Anita anything you want on the topic anonymously before an online live answering session )
 - [Ask Anita - Separation & Divorce](<https://events.humanitix.com/ask-anita-sd>) (Ask Anita anything you want on the topic anonymously before an online live answering session )
+- [Ask Anita - Recording Only - Separation & Divorce](<https://events.humanitix.com/ask-anita-separation-and-divorce-recording-only>) (This is for the recording only. You will receive it up to 3 days after the live session )
+- [Ask Anita - ADHD Diagnosis](<https://events.humanitix.com/ask-anita-adhd-diagnosis>) (Ask Anita anything you want on the topic anonymously before an online live answering session )
+- [Ask Anita - Recording Only - ADHD Diagnosis](<https://events.humanitix.com/ask-anita-recording-only-adhd-diagnosis>) (This is for the recording only. You will receive it up to 3 days after the live session )
 - [Anita Carr: ADHD Insights & Empowerment](<http://www.anitacarr.com.au>)
 - [The HaptiQ Store](<https://haptiqstore.myshopify.com>)
 - [Further. More: Redefine Your Story & Find Joy](<https://podcasts.apple.com/au/podcast/further-more/id1843302475>) (Podcast · Anita Carr)

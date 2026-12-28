@@ -17,6 +17,24 @@
   },
   "links": [
     {
+      "id": "5c62f7f9-f311-4a51-a3f7-3ca521d154b3",
+      "type": "link",
+      "title": "Ask Anita - ADHD Diagnosis",
+      "url": "https://events.humanitix.com/ask-anita-adhd-diagnosis",
+      "layout": "button",
+      "note": "Ask Anita anything you want on the topic anonymously before an online live answering session ",
+      "image": "images/ask-anita-adhd-diagnosis-my7145g3.webp"
+    },
+    {
+      "id": "0925d9a2-1df7-4ecc-b281-068957744701",
+      "type": "link",
+      "title": "Ask Anita - Separation & Divorce",
+      "url": "https://events.humanitix.com/ask-anita-sd",
+      "layout": "button",
+      "note": "Ask Anita anything you want on the topic anonymously before an online live answering session ",
+      "image": "images/ask-anita-separation-divorce-my715vth.webp"
+    },
+    {
       "id": "600838093",
       "type": "link",
       "title": "Sign Up to be the first to hear about online courses & events",
@@ -25,20 +43,20 @@
       "image": "images/email-sign-up.webp"
     },
     {
+      "id": "343359784",
+      "type": "link",
+      "title": "Anita Carr: ADHD Insights & Empowerment",
+      "url": "http://www.anitacarr.com.au",
+      "layout": "button",
+      "image": "images/anita-carr-website.webp"
+    },
+    {
       "id": "590942689",
       "type": "link",
       "title": "The HaptiQ Store",
       "url": "https://haptiqstore.myshopify.com",
       "layout": "button",
       "image": "images/haptiq-store.svg"
-    },
-    {
-      "id": "582470915",
-      "type": "link",
-      "title": "Op Shopping with Anita",
-      "url": "https://calendly.com/anitacarr/mum-s-like-to-op-shop",
-      "layout": "button",
-      "image": "images/op-shopping.webp"
     },
     {
       "id": "510675393",
@@ -57,6 +75,14 @@
       "layout": "featured",
       "note": "Podcast · Anita Carr",
       "image": "images/further-more-spotify.webp"
+    },
+    {
+      "id": "582470915",
+      "type": "link",
+      "title": "Op Shopping with Anita",
+      "url": "https://calendly.com/anitacarr/mum-s-like-to-op-shop",
+      "layout": "button",
+      "image": "images/op-shopping.webp"
     },
     {
       "id": "590944291",
@@ -96,20 +122,20 @@
       "image": "images/divorce-article.webp"
     },
     {
-      "id": "476400134",
-      "type": "link",
-      "title": "Lifeline Toolkit: Help Someone at Risk of Suicide",
-      "url": "https://www.lifeline.org.au/media/3fzlcsza/web-revd_june-2022_ll-2pp-toolkit_help-someone-at-risk-of-suicide.pdf",
-      "layout": "button",
-      "image": "images/lifeline-toolkit.webp"
-    },
-    {
       "id": "466186687",
       "type": "link",
       "title": "Grief is the loss of, well, everything",
       "url": "https://medium.com/@anita_carr/grief-is-the-loss-of-well-everything-250ee1ef717f",
       "layout": "featured",
       "image": "images/grief-article.webp"
+    },
+    {
+      "id": "424962544",
+      "type": "link",
+      "title": "How Nobody Wants This and an immaculately curated lolly jar has given me hope about dating",
+      "url": "https://medium.com/@anita_carr/how-nobody-wants-this-an-immaculately-curated-lolly-jar-has-given-me-hope-about-dating-aa04bc6e7c1d",
+      "layout": "button",
+      "image": "images/nobody-wants-this-article.webp"
     },
     {
       "id": "392262160",
@@ -126,22 +152,6 @@
       "url": "https://anita-carr.square.site/product/unity-book-signed-copy-/31?cp=true&sa=true&sbp=false&q=false",
       "layout": "button",
       "image": "images/unity-book.webp"
-    },
-    {
-      "id": "343359784",
-      "type": "link",
-      "title": "Anita Carr: ADHD Insights & Empowerment",
-      "url": "http://www.anitacarr.com.au",
-      "layout": "button",
-      "image": "images/anita-carr-website.webp"
-    },
-    {
-      "id": "424962544",
-      "type": "link",
-      "title": "How Nobody Wants This and an immaculately curated lolly jar has given me hope about dating",
-      "url": "https://medium.com/@anita_carr/how-nobody-wants-this-an-immaculately-curated-lolly-jar-has-given-me-hope-about-dating-aa04bc6e7c1d",
-      "layout": "button",
-      "image": "images/nobody-wants-this-article.webp"
     },
     {
       "id": "388796516",
@@ -180,14 +190,6 @@
       "image": "images/untangling-podcast.webp"
     },
     {
-      "id": "355031715",
-      "type": "link",
-      "title": "Anita Carr Online Store",
-      "url": "https://anita-carr.square.site/",
-      "layout": "button",
-      "image": "images/online-store.webp"
-    },
-    {
       "id": "351117224",
       "type": "link",
       "title": "Watch Rough Cut Online: Free Streaming & Catch Up TV in Australia",
@@ -217,7 +219,15 @@
       "title": "A N I T A   C A R R - Writer & ADHD Advocate (@anita_carr) • Instagram photos and videos",
       "url": "https://www.instagram.com/anita_carr/",
       "layout": "button"
+    },
+    {
+      "id": "476400134",
+      "type": "link",
+      "title": "Lifeline Toolkit: Help Someone at Risk of Suicide",
+      "url": "https://www.lifeline.org.au/media/3fzlcsza/web-revd_june-2022_ll-2pp-toolkit_help-someone-at-risk-of-suicide.pdf",
+      "layout": "button",
+      "image": "images/lifeline-toolkit.webp"
     }
   ],
-  "updated": "2026-12-11T02:36:15.233Z"
+  "updated": "2026-12-28T08:44:31.166Z"
 }

@@ -8,7 +8,7 @@ Entrepreneur, writer & podcaster focused on rebuilding after divorce, ADHD, pare
 
 ## Links
 
-- [2027: The Year you Stop Shrinking ](<https://www.eventbrite.com.au/e/2027-the-year-you-stop-shrinking-tickets-2004538788477?aff=oddtdtcreator>) (For women who have been told they’re too much and quietly feel they’re not enough. Map your first 90 days to grow into a new version of yourself. )
+- [2027: The Year you Stop Shrinking Workshop](<https://www.eventbrite.com.au/e/2027-the-year-you-stop-shrinking-tickets-2004538788477?aff=oddtdtcreator>) (For women who have been told they’re too much and quietly feel they’re not enough. Map your first 90 days to grow into a new version of yourself. )
 - [Sign Up to be the first to hear about online courses & events](<https://www.anitacarr.com.au/contact/email-sign-up>)
 - [Ask Anita - Separation & Divorce](<https://events.humanitix.com/ask-anita-sd>) (Ask Anita anything you want on the topic anonymously before an online live answering session )
 - [Ask Anita - Recording Only - Separation & Divorce](<https://events.humanitix.com/ask-anita-separation-and-divorce-recording-only>) (This is for the recording only. You will receive it up to 3 days after the live session )
